@@ -185,11 +185,14 @@ todas as respostas, reforçando o noindex do produto.
 |---|---|---|
 | Typecheck + build dos dois apps | `.github/workflows/ci.yml` (job `app`) | todo PR e push na `main` |
 | Migrações aplicam num Postgres limpo | `.github/workflows/ci.yml` (job `migrations`, `supabase db start` em Docker) | todo PR e push na `main` |
-| Migrações pendentes em produção (dry-run) | `.github/workflows/ci.yml` (job `migrations-dry-run`) | PRs do próprio repo, se os secrets existirem |
+| Migrações pendentes em produção (dry-run) | `.github/workflows/supabase-dry-run.yml` (environment `production`) | PRs do próprio repo que alterem `supabase/migrations/**` |
 | Deploy do banco (`supabase db push --remote`) | `.github/workflows/supabase-deploy.yml` | push na `main` que altere `supabase/migrations/**`, ou manual (aba Actions) |
 | Deploy do front | Netlify (`apps/*/netlify.toml`) | push na branch configurada no site Netlify |
 
-**Secrets do GitHub** (Settings → Secrets and variables → Actions):
+**Secrets do GitHub** — cadastre como *environment secrets* do environment
+`production` (Settings → Environments → production), não como repository
+secrets: assim só os jobs que declaram `environment: production` (deploy e
+dry-run) recebem a senha do banco:
 
 | Secret | Onde conseguir |
 |---|---|
@@ -197,9 +200,10 @@ todas as respostas, reforçando o noindex do produto.
 | `SUPABASE_DB_PASSWORD` | senha do Postgres definida ao criar o projeto (Project Settings → Database) |
 | `SUPABASE_PROJECT_REF` | o `xxxx` de `https://xxxx.supabase.co` |
 
-O job de deploy usa o environment `production` do GitHub — em Settings →
-Environments → production dá pra exigir aprovação manual antes de qualquer
-migração chegar no banco de produção.
+Deploy e dry-run usam o environment `production` do GitHub — em Settings →
+Environments → production dá pra exigir aprovação manual (vale para os
+dois). Se restringir "Deployment branches" a `main`, o dry-run dos PRs fica
+bloqueado — deixe "No restriction" ou inclua as branches de PR.
 
 **Ordem de deploy.** Front (Netlify) e banco (GitHub Actions) são publicados
 em paralelo. Escreva migrações compatíveis com o código anterior: adicione

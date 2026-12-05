@@ -2,8 +2,8 @@
 # - app: typecheck de todos os pacotes + build dos dois apps Next.js.
 # - migrations: sobe um Postgres limpo (Docker) e aplica todas as migrações,
 #   garantindo que a sequência inteira em supabase/migrations funciona.
-# - migrations-dry-run: em PRs, mostra quais migrações seriam aplicadas em
-#   produção (só se os secrets do Supabase estiverem configurados).
+# A prévia das migrações em produção fica em supabase-dry-run.yml (precisa
+# dos secrets do environment "production").
 name: CI
 
 on:
@@ -72,33 +72,3 @@ jobs:
           # config.jsonc referencia essas variáveis; no CI só precisam existir.
           SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: placeholder
           SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: placeholder
-
-  migrations-dry-run:
-    name: Migrações pendentes em produção (dry-run)
-    # Só em PRs do próprio repositório (forks não recebem secrets).
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
-    steps:
-      - name: Verificar secrets
-        id: secrets
-        run: |
-          if [ -n "$SUPABASE_ACCESS_TOKEN" ] && [ -n "$SUPABASE_DB_PASSWORD" ] && [ -n "$SUPABASE_PROJECT_REF" ]; then
-            echo "ok=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::Secrets do Supabase não configurados — dry-run pulado."
-          fi
-
-      - if: steps.secrets.outputs.ok == 'true'
-        uses: actions/checkout@v4
-
-      - if: steps.secrets.outputs.ok == 'true'
-        uses: supabase/setup-cli@v1
-        with:
-          version: ${{ env.SUPABASE_CLI_VERSION }}
-
-      - if: steps.secrets.outputs.ok == 'true'
-        run: supabase db push --remote="$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --dry-run
