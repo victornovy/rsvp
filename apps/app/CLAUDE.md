@@ -22,7 +22,7 @@ as regras de segurança de lá se aplicam integralmente aqui.
 |---|---|---|---|
 | `getSupabaseServerClient()` (`src/lib/supabase/server.ts`) | Server Components, Server Actions, Route Handlers autenticados | Sujeito a RLS, vinculado à sessão do cookie | Tudo que é do organizador logado (`/dashboard`, `/events/*`, `/api/events/*`) |
 | `createSupabaseServiceClient()` (`@rsvp/db`) | Só nos Route Handlers de `/api/rsvp/*` e na Server Component de `/e/:public_token` | **Bypassa RLS** | Fluxo anônimo de convidado, onde não existe `auth.uid()` |
-| `createSupabaseBrowserClient()` (`src/lib/supabase/browser.ts`) | Client Components | Sujeito a RLS, anon key | Login OAuth, upload de imagem no `EventForm` |
+| `createSupabaseBrowserClient()` (`src/lib/supabase/browser.ts`) | Client Components | Sujeito a RLS, publishable key | Login OAuth, upload de imagem no `EventForm` |
 
 Regra prática: se você está escrevendo um handler novo e a rota começa com
 `/api/rsvp/`, use o service client **e valide `public_token`/`guest_token`
@@ -37,7 +37,7 @@ organizadores.
 - **Nunca importe `@rsvp/db`'s `createSupabaseServiceClient` em um arquivo
   `"use client"`** — isso vazaria a tentativa de uso da service key para o
   bundle do browser (e falharia em runtime, mas não deve nem chegar a isso;
-  se o build reclamar de `process.env.SUPABASE_SERVICE_ROLE_KEY` undefined
+  se o build reclamar de `SUPABASE_SECRET_KEY` não configurada
   no client, é sinal de import no lugar errado).
 - **Toda resposta de erro de Route Handler passa por `apiError()`**
   (`src/lib/api-response.ts`) — não retorne `NextResponse.json({ message })`

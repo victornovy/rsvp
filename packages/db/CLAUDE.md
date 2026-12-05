@@ -6,12 +6,17 @@ o client com service-role key. Leia também o `CLAUDE.md` da raiz.
 
 ## O que tem aqui
 
-- `browser.ts` — client para Client Components (anon key, sujeito a RLS).
+- `env.ts` — leitura de `NEXT_PUBLIC_SUPABASE_URL` e
+  `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, com erro claro quando faltam.
+  Seguro para browser e edge (o middleware importa via `@rsvp/db/env`).
+  Mantenha os acessos a `process.env.NEXT_PUBLIC_*` literais, senão o
+  Next.js não embute o valor no bundle do client.
+- `browser.ts` — client para Client Components (publishable key, sujeito a RLS).
 - `server.ts` — client para código de servidor vinculado à sessão do
-  usuário via cookies (anon key, sujeito a RLS). Recebe um `CookieAdapter`
+  usuário via cookies (publishable key, sujeito a RLS). Recebe um `CookieAdapter`
   em vez de acessar `next/headers` diretamente, para não acoplar o pacote a
   um framework específico.
-- `service.ts` — client com `SUPABASE_SERVICE_ROLE_KEY`. **Bypassa RLS
+- `service.ts` — client com `SUPABASE_SECRET_KEY`. **Bypassa RLS
   inteiramente.**
 - `tokens.ts` — geração de tokens públicos (`nanoid`, 21 chars, alfabeto
   URL-safe). Usado para `public_token` e `guest_token`.

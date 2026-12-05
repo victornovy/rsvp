@@ -90,7 +90,8 @@ depois de qualquer bump.
 
 ## Regras e padrões de segurança (aplicam-se a todo o monorepo)
 
-1. **Nunca exponha `SUPABASE_SERVICE_ROLE_KEY` ao client.** Ela só pode ser
+1. **Nunca exponha `SUPABASE_SECRET_KEY` (secret key `sb_secret_...`, papel
+   `service_role`) ao client.** Ela só pode ser
    lida em código que roda exclusivamente no servidor (Route Handlers,
    Server Components, `packages/db/src/service.ts`). Nunca a importe em um
    arquivo com `"use client"`, nunca a passe como prop para um Client

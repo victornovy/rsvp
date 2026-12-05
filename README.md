@@ -43,8 +43,12 @@ Netlify.
 ## 1. Criar o projeto Supabase
 
 1. Crie um projeto em https://supabase.com/dashboard.
-2. Em **Project Settings > API**, anote `Project URL`, `anon public key` e
-   `service_role key`.
+2. Em **Project Settings > API Keys**, anote a **publishable key**
+   (`sb_publishable_...`) e crie/anote uma **secret key** (`sb_secret_...`);
+   a `Project URL` fica em **Project Settings > Data API**. O projeto usa o
+   padrão novo de chaves do Supabase — as chaves legadas (`anon` /
+   `service_role`) também funcionam como valor nas mesmas variáveis, mas o
+   Supabase recomenda migrar.
 3. Instale a CLI do Supabase **v3** (`brew install supabase/tap/supabase`,
    `npx supabase@latest` ou veja a
    [documentação oficial](https://supabase.com/docs/guides/cli)). O CI usa a
@@ -132,8 +136,8 @@ cp apps/marketing/.env.example apps/marketing/.env.local
 | Variável | Descrição |
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | URL do projeto Supabase |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Chave anônima (client-side, respeita RLS) |
-| `SUPABASE_SERVICE_ROLE_KEY` | Chave service role — **usada só em Route Handlers**, nunca no client (necessária para o fluxo público de RSVP, que não passa por RLS) |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key (`sb_publishable_...`) — pública, usada no client e no servidor, respeita RLS |
+| `SUPABASE_SECRET_KEY` | Secret key (`sb_secret_...`, papel `service_role`) — **usada só em Route Handlers**, nunca no client (necessária para o fluxo público de RSVP, que não passa por RLS). Na Netlify, marque como secret |
 | `NEXT_PUBLIC_APP_URL` | URL do app do produto (ex: `http://localhost:3000`) |
 | `NEXT_PUBLIC_MARKETING_URL` | URL da landing (ex: `http://localhost:3001`) |
 | `MERCADOPAGO_ACCESS_TOKEN` | Token de acesso do Mercado Pago — **usado só no servidor** (cria preferências de checkout e consulta pagamentos) |
