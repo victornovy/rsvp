@@ -1,0 +1,30 @@
+# Netlify — apps/app → app.seudominio.com (produto, noindex)
+#
+# No painel da Netlify, configure o site com Base directory = "apps/app".
+# A Netlify lê este arquivo a partir dessa pasta; caminhos aqui são relativos
+# a ela. Variáveis de ambiente (segredos) NÃO vão aqui — configure no painel
+# (ver README, passo 4).
+#
+# O runtime de Next.js (@netlify/plugin-nextjs) é detectado e instalado
+# automaticamente pela Netlify; não precisa ser declarado em [[plugins]].
+
+[build]
+  # pnpm --filter funciona de qualquer pasta do workspace; a Netlify instala
+  # as dependências na raiz do monorepo (onde está o pnpm-lock.yaml).
+  command = "pnpm --filter @rsvp/app build"
+  publish = ".next"
+  # Só builda se algo que afeta este app mudou: o próprio app, os pacotes
+  # compartilhados ou o lockfile. (exit 0 = pula o build.)
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ../../packages ../../pnpm-lock.yaml ../../package.json"
+
+[build.environment]
+  # pnpm@11 (packageManager na raiz) exige Node >= 22.13.
+  NODE_VERSION = "22"
+
+# Reforço do noindex: o app já declara robots no metadata/robots.ts, mas o
+# header cobre também respostas que não passam pelo layout (API, arquivos).
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+

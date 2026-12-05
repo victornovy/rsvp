@@ -138,18 +138,24 @@ pnpm dev:marketing       # http://localhost:3001 (stub)
 ## 6. Deploy na Netlify
 
 Cada app é publicado como um site Netlify separado, apontando para o mesmo
-repositório:
+repositório. A configuração de build fica versionada em
+`apps/app/netlify.toml` e `apps/marketing/netlify.toml` (comando de build,
+`publish`, Node 22 — exigido pelo pnpm 11 — e um `ignore` que pula o build
+quando nada daquele app, de `packages/` ou do lockfile mudou). No painel da
+Netlify só falta:
 
-1. **Base directory:** `apps/app` (ou `apps/marketing`).
-2. **Build command:** `pnpm install && pnpm --filter @rsvp/app build` (ajuste
-   o filtro para `@rsvp/marketing` no segundo site).
-3. **Publish directory:** deixe o plugin oficial da Netlify para Next.js
-   (`@netlify/plugin-nextjs`) cuidar disso — adicione-o via
-   `netlify.toml` ou pela UI da Netlify. Ele não usa nenhuma API exclusiva da
-   Vercel.
-4. Configure as variáveis de ambiente do passo 4 em cada site.
-5. Atualize as Redirect URLs no Supabase Auth com o domínio final de
+1. **Base directory:** `apps/app` (ou `apps/marketing` no segundo site) — é
+   isso que faz a Netlify encontrar o `netlify.toml` certo. Deixe build
+   command e publish directory em branco no painel (o arquivo prevalece).
+2. O runtime de Next.js (`@netlify/plugin-nextjs`) é detectado
+   automaticamente — não usa nenhuma API exclusiva da Vercel.
+3. Configure as variáveis de ambiente do passo 4 em cada site (segredos
+   nunca vão no `netlify.toml`).
+4. Atualize as Redirect URLs no Supabase Auth com o domínio final de
    produção do app.
+
+O `apps/app/netlify.toml` também envia `X-Robots-Tag: noindex, nofollow` em
+todas as respostas, reforçando o noindex do produto.
 
 ## 7. Configurar Mercado Pago e AdSense
 
