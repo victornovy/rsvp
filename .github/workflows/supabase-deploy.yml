@@ -1,8 +1,8 @@
 # Deploy do banco — aplica migrações novas no projeto Supabase de produção
 # quando elas chegam na main (ou manualmente, pela aba Actions).
 #
-# Secrets necessários (Settings → Secrets and variables → Actions, ou no
-# environment "production"):
+# Secrets necessários, como environment secrets do environment "Secret"
+# (Settings → Environments → Secret):
 #   SUPABASE_ACCESS_TOKEN  — token pessoal (supabase.com/dashboard/account/tokens)
 #   SUPABASE_DB_PASSWORD   — senha do Postgres do projeto
 #   SUPABASE_PROJECT_REF   — ref do projeto (o "xxxx" de xxxx.supabase.co)
@@ -31,8 +31,8 @@ jobs:
   deploy:
     name: Aplicar migrações em produção
     runs-on: ubuntu-latest
-    # Permite exigir aprovação manual em Settings → Environments → production.
-    environment: production
+    # Permite exigir aprovação manual em Settings → Environments → Secret.
+    environment: Secret
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}

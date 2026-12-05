@@ -3,7 +3,7 @@
 # - migrations: sobe um Postgres limpo (Docker) e aplica todas as migrações,
 #   garantindo que a sequência inteira em supabase/migrations funciona.
 # A prévia das migrações em produção fica em supabase-dry-run.yml (precisa
-# dos secrets do environment "production").
+# dos secrets do environment "Secret").
 name: CI
 
 on:

@@ -190,8 +190,8 @@ todas as respostas, reforçando o noindex do produto.
 | Deploy do front | Netlify (`apps/*/netlify.toml`) | push na branch configurada no site Netlify |
 
 **Secrets do GitHub** — cadastre como *environment secrets* do environment
-`production` (Settings → Environments → production), não como repository
-secrets: assim só os jobs que declaram `environment: production` (deploy e
+`Secret` (Settings → Environments → Secret), não como repository
+secrets: assim só os jobs que declaram `environment: Secret` (deploy e
 dry-run) recebem a senha do banco:
 
 | Secret | Onde conseguir |
@@ -200,8 +200,8 @@ dry-run) recebem a senha do banco:
 | `SUPABASE_DB_PASSWORD` | senha do Postgres definida ao criar o projeto (Project Settings → Database) |
 | `SUPABASE_PROJECT_REF` | o `xxxx` de `https://xxxx.supabase.co` |
 
-Deploy e dry-run usam o environment `production` do GitHub — em Settings →
-Environments → production dá pra exigir aprovação manual (vale para os
+Deploy e dry-run usam o environment `Secret` do GitHub — em Settings →
+Environments → Secret dá pra exigir aprovação manual (vale para os
 dois). Se restringir "Deployment branches" a `main`, o dry-run dos PRs fica
 bloqueado — deixe "No restriction" ou inclua as branches de PR.
 

@@ -1,7 +1,7 @@
 # Prévia das migrações — em PRs que alteram supabase/migrations, mostra quais
 # migrações seriam aplicadas no banco de produção, sem aplicar nada.
 #
-# Usa o environment "production" porque é lá que ficam os secrets do
+# Usa o environment "Secret" porque é lá que ficam os secrets do
 # Supabase (SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD, SUPABASE_PROJECT_REF).
 # Se o environment exigir aprovação, este job também espera por ela.
 name: Supabase dry-run
@@ -24,7 +24,7 @@ jobs:
     # Forks não recebem secrets; só PRs do próprio repositório.
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    environment: production
+    environment: Secret
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -44,10 +44,10 @@ jobs:
             if [ -n "${!v}" ]; then
               echo "$v: secret ok"
             elif [ "${!has_var}" = "true" ]; then
-              echo "::error::$v está cadastrado como VARIABLE, não como SECRET. Recadastre em Settings → Environments → production → Environment secrets."
+              echo "::error::$v está cadastrado como VARIABLE, não como SECRET. Recadastre em Settings → Environments → Secret → Environment secrets."
               missing=1
             else
-              echo "::error::$v não encontrado nem como secret nem como variable no environment production (nem no repositório)."
+              echo "::error::$v não encontrado nem como secret nem como variable no environment Secret (nem no repositório)."
               missing=1
             fi
           done
