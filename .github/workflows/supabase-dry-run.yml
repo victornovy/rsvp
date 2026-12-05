@@ -31,13 +31,27 @@ jobs:
       SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
     steps:
       - name: Verificar secrets
+        env:
+          # Só para diagnóstico: detecta valores salvos como "variable" em vez
+          # de "secret". Nada é impresso além de sim/não.
+          HAS_VAR_SUPABASE_ACCESS_TOKEN: ${{ vars.SUPABASE_ACCESS_TOKEN != '' }}
+          HAS_VAR_SUPABASE_DB_PASSWORD: ${{ vars.SUPABASE_DB_PASSWORD != '' }}
+          HAS_VAR_SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF != '' }}
         run: |
+          missing=0
           for v in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_REF; do
-            if [ -z "${!v}" ]; then
-              echo "::error::Secret $v ausente no environment production."
-              exit 1
+            has_var="HAS_VAR_$v"
+            if [ -n "${!v}" ]; then
+              echo "$v: secret ok"
+            elif [ "${!has_var}" = "true" ]; then
+              echo "::error::$v está cadastrado como VARIABLE, não como SECRET. Recadastre em Settings → Environments → production → Environment secrets."
+              missing=1
+            else
+              echo "::error::$v não encontrado nem como secret nem como variable no environment production (nem no repositório)."
+              missing=1
             fi
           done
+          exit $missing
 
       - uses: actions/checkout@v4
 
