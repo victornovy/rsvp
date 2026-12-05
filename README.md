@@ -159,8 +159,11 @@ repositório. A configuração de build fica versionada em
 quando nada daquele app, de `packages/` ou do lockfile mudou). No painel da
 Netlify só falta:
 
-1. **Base directory:** `apps/app` (ou `apps/marketing` no segundo site) — é
-   isso que faz a Netlify encontrar o `netlify.toml` certo. Deixe build
+1. Em **Build settings**, deixe **Base directory** vazio (raiz do
+   repositório) e defina **Package directory** como `apps/app` (ou
+   `apps/marketing` no segundo site) — é isso que faz a Netlify encontrar o
+   `netlify.toml` certo. Os caminhos dentro dele (`publish`, `ignore`) são
+   relativos à raiz, por isso o publish é `apps/app/.next`. Deixe build
    command e publish directory em branco no painel (o arquivo prevalece).
 2. O runtime de Next.js (`@netlify/plugin-nextjs`) é detectado
    automaticamente — não usa nenhuma API exclusiva da Vercel.
