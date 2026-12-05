@@ -55,7 +55,11 @@ pnpm db:types              # regenera packages/db/src/types.generated.ts
 ```
 
 Migrações vivem em `/supabase/migrations/*.sql` e são aplicadas com
-`supabase db push` (remoto) ou `supabase db reset` (local). Nunca edite uma
+`supabase db reset` (local) e, em produção, pelo workflow
+`.github/workflows/supabase-deploy.yml` a cada merge na `main` (manual:
+`supabase db push --remote` — na CLI v3, sem `--remote` o alvo é o banco
+local). Migrações precisam ser compatíveis com o código já em produção
+(front e banco são publicados em paralelo). Nunca edite uma
 migração já aplicada em produção — crie uma nova.
 
 ## Convenções gerais

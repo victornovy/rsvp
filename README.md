@@ -45,8 +45,11 @@ Netlify.
 1. Crie um projeto em https://supabase.com/dashboard.
 2. Em **Project Settings > API**, anote `Project URL`, `anon public key` e
    `service_role key`.
-3. Instale a CLI do Supabase (`brew install supabase/tap/supabase` ou veja a
-   [documentação oficial](https://supabase.com/docs/guides/cli)).
+3. Instale a CLI do Supabase **v3** (`brew install supabase/tap/supabase`,
+   `npx supabase@latest` ou veja a
+   [documentação oficial](https://supabase.com/docs/guides/cli)). O CI usa a
+   3.5.0. Atenção: na v3, comandos de banco (`db push`, `gen types`) miram o
+   banco **local** por padrão — para o projeto remoto é preciso `--remote`.
 4. Faça login e linke o projeto:
    ```bash
    supabase login
@@ -56,8 +59,12 @@ Netlify.
 ## 2. Rodar a migração
 
 ```bash
-supabase db push
+supabase db push --remote
 ```
+
+Depois do primeiro deploy, isso passa a ser feito pelo CI a cada merge na
+`main` (ver [CI/CD](#cicd)) — o comando manual fica para o setup inicial ou
+emergências.
 
 Isso aplica `/supabase/migrations/*.sql`, criando as tabelas `events`,
 `guests`, `credentials`, `access_links`, `event_addons`, `payments`, as
@@ -75,9 +82,16 @@ adiciona o add-on `whatsapp` e a coluna `events.whatsapp_message_template`
 Para desenvolver localmente com Postgres em Docker em vez do projeto remoto:
 
 ```bash
-supabase start
-supabase db reset   # aplica as migrations no banco local
+cp supabase/.env.example supabase/.env   # client ID/secret do Google (opcional)
+supabase start      # sobe o stack local (Postgres, Auth, Storage, Studio)
+supabase db reset   # reaplica as migrations do zero no banco local
 ```
+
+A configuração do stack local fica em `supabase/config.jsonc` (formato da
+CLI v3): portas, `site_url`/redirect de `http://localhost:3000/auth/callback`
+e o provider Google, cujas credenciais vêm de `supabase/.env` (ignorado pelo
+git). Esse arquivo vale **só para o ambiente local** — as configurações de
+Auth do projeto de produção continuam no dashboard (passo 3).
 
 ### Gerar os tipos TypeScript
 
@@ -88,10 +102,11 @@ espelhando o schema). Depois de alterar as migrations, regenere com:
 pnpm db:types
 ```
 
-O script usa `supabase gen types typescript --linked`, que gera os tipos a
+O script usa `supabase gen types typescript --remote`, que gera os tipos a
 partir do projeto remoto já conectado via `supabase link` (não precisa de
-`supabase start`/Docker). Se estiver desenvolvendo contra o Postgres local,
-troque o script para `--local` em vez de `--linked`.
+`supabase start`/Docker). Para gerar a partir do Postgres local, rode
+`supabase gen types typescript --schema public > packages/db/src/types.generated.ts`
+(sem `--remote`, a CLI v3 usa o banco local).
 
 ## 3. Configurar login com Google
 
@@ -156,6 +171,33 @@ Netlify só falta:
 
 O `apps/app/netlify.toml` também envia `X-Robots-Tag: noindex, nofollow` em
 todas as respostas, reforçando o noindex do produto.
+
+## CI/CD
+
+| O quê | Onde | Quando |
+|---|---|---|
+| Typecheck + build dos dois apps | `.github/workflows/ci.yml` (job `app`) | todo PR e push na `main` |
+| Migrações aplicam num Postgres limpo | `.github/workflows/ci.yml` (job `migrations`, `supabase db start` em Docker) | todo PR e push na `main` |
+| Migrações pendentes em produção (dry-run) | `.github/workflows/ci.yml` (job `migrations-dry-run`) | PRs do próprio repo, se os secrets existirem |
+| Deploy do banco (`supabase db push --remote`) | `.github/workflows/supabase-deploy.yml` | push na `main` que altere `supabase/migrations/**`, ou manual (aba Actions) |
+| Deploy do front | Netlify (`apps/*/netlify.toml`) | push na branch configurada no site Netlify |
+
+**Secrets do GitHub** (Settings → Secrets and variables → Actions):
+
+| Secret | Onde conseguir |
+|---|---|
+| `SUPABASE_ACCESS_TOKEN` | https://supabase.com/dashboard/account/tokens |
+| `SUPABASE_DB_PASSWORD` | senha do Postgres definida ao criar o projeto (Project Settings → Database) |
+| `SUPABASE_PROJECT_REF` | o `xxxx` de `https://xxxx.supabase.co` |
+
+O job de deploy usa o environment `production` do GitHub — em Settings →
+Environments → production dá pra exigir aprovação manual antes de qualquer
+migração chegar no banco de produção.
+
+**Ordem de deploy.** Front (Netlify) e banco (GitHub Actions) são publicados
+em paralelo. Escreva migrações compatíveis com o código anterior: adicione
+colunas/tabelas antes de usá-las e nunca renomeie ou remova algo que o
+código em produção ainda lê — faça em dois deploys.
 
 ## 7. Configurar Mercado Pago e AdSense
 
