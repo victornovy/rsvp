@@ -59,4 +59,10 @@ jobs:
         with:
           version: 3.5.0
 
-      - run: supabase db push --remote="$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --dry-run
+      # link usa o connection pooler (IPv4). O host direto do banco
+      # (db.<ref>.supabase.co) é só IPv6, que os runners do GitHub não têm.
+      - name: Vincular projeto
+        run: supabase link --project-ref "$SUPABASE_PROJECT_REF" --yes
+
+      - name: Migrações pendentes
+        run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --dry-run
