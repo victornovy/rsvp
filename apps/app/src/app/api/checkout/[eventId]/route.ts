@@ -1,6 +1,6 @@
 import { createSupabaseServiceClient } from "@rsvp/db";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { apiError, apiOk } from "@/lib/api-response";
+import { apiError, apiOk, internalError } from "@/lib/api-response";
 import { checkoutCreateSchema } from "@/lib/validation";
 import { resolveAddonPrice } from "@/lib/pricing";
 import { createCheckoutPreference } from "@/lib/mercadopago";
@@ -42,7 +42,7 @@ export async function POST(
     .maybeSingle();
 
   if (eventError) {
-    return apiError("INTERNAL_ERROR", eventError.message, 500);
+    return internalError("/api/checkout/[eventId]", eventError);
   }
   if (!event) {
     return apiError("NOT_FOUND", "Evento não encontrado.", 404);
@@ -63,11 +63,9 @@ export async function POST(
     });
     initPoint = preference.initPoint;
   } catch (err) {
-    return apiError(
-      "INTERNAL_ERROR",
-      err instanceof Error ? err.message : "Não foi possível iniciar o pagamento.",
-      500,
-    );
+    // Erros do SDK do Mercado Pago (ou token ausente) ficam só no log.
+    console.error("[checkout] falha ao criar preferência:", err instanceof Error ? err.message : "erro desconhecido");
+    return apiError("INTERNAL_ERROR", "Não foi possível iniciar o pagamento.", 500);
   }
 
   // Escrita em `payments` só via service role — as policies de RLS da

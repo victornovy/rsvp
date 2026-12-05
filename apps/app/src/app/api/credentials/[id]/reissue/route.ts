@@ -1,6 +1,6 @@
 import { generateToken } from "@rsvp/db";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { apiError, apiOk } from "@/lib/api-response";
+import { apiError, apiOk, internalError } from "@/lib/api-response";
 
 export async function POST(
   _request: Request,
@@ -23,7 +23,7 @@ export async function POST(
     .maybeSingle();
 
   if (oldError) {
-    return apiError("INTERNAL_ERROR", oldError.message, 500);
+    return internalError("/api/credentials/[id]/reissue", oldError);
   }
   if (!old) {
     return apiError("NOT_FOUND", "Credencial não encontrada.", 404);
@@ -35,7 +35,7 @@ export async function POST(
     .eq("id", old.id);
 
   if (revokeError) {
-    return apiError("INTERNAL_ERROR", revokeError.message, 500);
+    return internalError("/api/credentials/[id]/reissue", revokeError);
   }
 
   const { data: created, error: createError } = await supabase
@@ -49,7 +49,7 @@ export async function POST(
     .single();
 
   if (createError) {
-    return apiError("INTERNAL_ERROR", createError.message, 500);
+    return internalError("/api/credentials/[id]/reissue", createError);
   }
 
   return apiOk({ credential: created }, { status: 201 });

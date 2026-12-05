@@ -1,5 +1,5 @@
 import { createSupabaseServiceClient, generateToken } from "@rsvp/db";
-import { apiError, apiOk } from "@/lib/api-response";
+import { apiError, apiOk, internalError } from "@/lib/api-response";
 import { rsvpConfirmSchema } from "@/lib/validation";
 import { ensureCredential } from "@/lib/credentials";
 import { getEffectiveMaxPeople } from "@/lib/addons";
@@ -17,7 +17,7 @@ export async function POST(
     .maybeSingle();
 
   if (eventError) {
-    return apiError("INTERNAL_ERROR", eventError.message, 500);
+    return internalError("/api/rsvp/[public_token]/confirm", eventError);
   }
   if (!event) {
     return apiError("NOT_FOUND", "Evento não encontrado.", 404);
@@ -44,7 +44,7 @@ export async function POST(
     .eq("response", "yes");
 
   if (countError) {
-    return apiError("INTERNAL_ERROR", countError.message, 500);
+    return internalError("/api/rsvp/[public_token]/confirm", countError);
   }
 
   const partySize = 1 + parsed.data.companions.length;
@@ -72,7 +72,7 @@ export async function POST(
     .single();
 
   if (mainGuestError) {
-    return apiError("INTERNAL_ERROR", mainGuestError.message, 500);
+    return internalError("/api/rsvp/[public_token]/confirm", mainGuestError);
   }
 
   let companions: unknown[] = [];
@@ -91,7 +91,7 @@ export async function POST(
       .select();
 
     if (companionsError) {
-      return apiError("INTERNAL_ERROR", companionsError.message, 500);
+      return internalError("/api/rsvp/[public_token]/confirm", companionsError);
     }
     companions = companionRows;
   }

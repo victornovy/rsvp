@@ -1,6 +1,6 @@
 import { generateToken } from "@rsvp/db";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { apiError, apiOk } from "@/lib/api-response";
+import { apiError, apiOk, internalError } from "@/lib/api-response";
 import { validatorLinkCreateSchema } from "@/lib/validation";
 
 export async function POST(
@@ -35,7 +35,7 @@ export async function POST(
     .maybeSingle();
 
   if (eventError) {
-    return apiError("INTERNAL_ERROR", eventError.message, 500);
+    return internalError("/api/events/[id]/validator-link", eventError);
   }
   if (!event) {
     return apiError("NOT_FOUND", "Evento não encontrado.", 404);
@@ -56,7 +56,7 @@ export async function POST(
     .single();
 
   if (linkError) {
-    return apiError("INTERNAL_ERROR", linkError.message, 500);
+    return internalError("/api/events/[id]/validator-link", linkError);
   }
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
