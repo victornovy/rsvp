@@ -381,10 +381,12 @@ lotação que vale para o RSVP: o **menor** entre `events.max_people` e esse
 teto. Criar ou editar um evento com `max_people` acima do teto responde
 `PLAN_LIMIT` (402), e o formulário não oferece valores acima dele. O banco
 repete as regras (migração `20261206000000_enforce_people_limit.sql`): o
-dono não consegue subir `max_people` além do teto nem mudar `is_paid` nem
-pela API REST do Supabase, e nenhuma confirmação passa da lotação — o
+dono não consegue subir `max_people` além do teto nem pela API REST do
+Supabase, só escreve as colunas de `events` que o formulário usa
+(permissão por coluna — `is_paid` é exclusivo do webhook), e nenhuma confirmação passa da lotação — o
 trigger trava a linha do evento, o que também elimina a corrida de duas
-confirmações simultâneas na última vaga.
+confirmações simultâneas na última vaga. Essas regras têm testes em
+`supabase/tests/` (`pnpm db:test` com o banco local no ar), que rodam no CI.
 
 **5. Anúncios —** `<AdSlot />` (`apps/app/src/components/AdSlot.tsx`) só
 renderiza quando `NEXT_PUBLIC_ADSENSE_CLIENT` existe **e** o evento não

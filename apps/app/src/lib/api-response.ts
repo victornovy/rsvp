@@ -33,13 +33,15 @@ export function internalError(context: string, err: unknown) {
 }
 
 /**
- * SQLSTATEs próprios levantados pelos triggers da migração
+ * SQLSTATEs dos triggers e grants por coluna da migração
  * 20261206000000_enforce_people_limit.sql.
  */
 export const DB_ERROR = {
   PLAN_LIMIT: "RS402",
-  IS_PAID_FORBIDDEN: "RS403",
   CAPACITY_REACHED: "RS409",
+  // Padrão do Postgres: coluna/tabela sem permissão de escrita (grants por
+  // coluna em events, mesma migração).
+  INSUFFICIENT_PRIVILEGE: "42501",
 } as const;
 
 export function hasDbErrorCode(err: unknown, code: string): boolean {
@@ -76,7 +78,7 @@ export function dbWriteError(context: string, err: unknown) {
       402,
     );
   }
-  if (hasDbErrorCode(err, DB_ERROR.IS_PAID_FORBIDDEN)) {
+  if (hasDbErrorCode(err, DB_ERROR.INSUFFICIENT_PRIVILEGE)) {
     return apiError("FORBIDDEN", "Operação não permitida.", 403);
   }
   return internalError(context, err);
