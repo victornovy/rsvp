@@ -155,7 +155,11 @@ depois de qualquer bump.
     escrita é exclusiva da service role. `MERCADOPAGO_ACCESS_TOKEN` segue a
     mesma regra da service-role key: só servidor.
 13. **Funções `security definer`** (ex.: `checkin_credential`) precisam de
-    `EXECUTE` revogado de `public`/`anon` e concedido só à `service_role`,
-    para não serem chamáveis direto pela API REST do Supabase.
+    `EXECUTE` revogado e concedido só à `service_role`, para não serem
+    chamáveis direto pela API REST do Supabase. **Revogar só de `public`
+    não basta:** o Supabase concede `EXECUTE` explicitamente a `anon` e
+    `authenticated` — use `revoke execute ... from public, anon,
+    authenticated`. Toda função nova também precisa de `set search_path = ''`.
+    Depois de aplicar, confira o Security Advisor (`get_advisors`).
 14. **O anti-penetra é grátis por princípio de produto.** Não coloque QR /
     validação atrás de add-on pago; preços vivem só em `packages/pricing`.
