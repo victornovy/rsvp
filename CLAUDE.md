@@ -1,17 +1,35 @@
 # RSVP — CLAUDE.md (raiz do monorepo)
 
-SaaS de confirmação de presença para eventos. Fase atual: fundação + RSVP
-básico (ver `README.md` para escopo e setup). Fases futuras (QR /
-anti-penetra, validação na porta, pagamento, anúncios) já têm colunas/tabelas
-reservadas no schema, mas **não têm UI nem lógica ainda** — não implemente
-essas features a menos que explicitamente pedido.
+SaaS de confirmação de presença para eventos. O MVP (Fases 1–5) está
+entregue — ver `README.md` para o detalhe de cada fase e o setup:
+
+1. **Fundação + RSVP básico** — login Google, CRUD de eventos, link público
+   `/e/:public_token`, acompanhantes, lotação validada no servidor.
+2. **Anti-penetra** — credencial com QR por pessoa confirmada, links de
+   portaria `/v/:linkToken`, check-in atômico (`checkin_credential`).
+3. **Painel do organizador** — busca/filtros, export CSV, múltiplos links de
+   validador com rótulo, toasts.
+4. **Monetização** — plano free (25 pessoas, anti-penetra grátis, com
+   anúncios) + add-ons por evento via Mercado Pago (`scale`, `remove_ads`,
+   `custom_domain`, `whatsapp`), ativados só pelo webhook.
+5. **Aquisição** — site de marketing indexável (landing, preços, blog em
+   markdown, SEO técnico, analytics sem cookies) e convite por WhatsApp via
+   `wa.me`.
+
+Próximas frentes (validação offline, WhatsApp Business API, B2B/white-label
+etc.) estão em [`docs/BACKLOG.md`](docs/BACKLOG.md) e **não devem ser
+implementadas a menos que explicitamente pedido**. Também fora de escopo por
+ora: roteamento real do `custom_domain` (o add-on é vendido e registrado,
+mas não há DNS/certificado) e envio automático em massa por WhatsApp.
+Não existem testes automatizados ainda.
 
 ## Arquitetura
 
 ```
 /apps/app         → app.dominio.com  (produto, autenticado, noindex)
-/apps/marketing   → dominio.com       (landing pública, indexável — stub)
+/apps/marketing   → dominio.com       (landing, preços, blog — indexável)
 /packages/db      → client Supabase (browser/server/service) + tipos gerados
+/packages/pricing → catálogo de preços dos add-ons (fonte única p/ app e marketing)
 /supabase/migrations → schema SQL, RLS, triggers, storage bucket
 ```
 
@@ -30,8 +48,9 @@ Netlify — não usar APIs exclusivas da Vercel.
 pnpm install
 pnpm dev:app              # apps/app em :3000
 pnpm dev:marketing         # apps/marketing em :3001
+pnpm typecheck            # todos os pacotes
 pnpm --filter @rsvp/app typecheck
-pnpm --filter @rsvp/app build
+pnpm build:app             # ou build:marketing
 pnpm db:types              # regenera packages/db/src/types.generated.ts
 ```
 
@@ -80,12 +99,16 @@ depois de qualquer bump.
    validar. Isso significa que a validação de posse (o registro pertence ao
    `public_token`/`guest_token` informado) precisa ser feita **explicitamente
    em código de aplicação**, sempre no servidor. Nunca adicione um novo
-   endpoint que use o service-role client sem essa checagem.
+   endpoint que use o service-role client sem essa checagem. O mesmo vale
+   para a credencial (`guest_token` → `credentials`) e para a portaria
+   (`/api/validate/:linkToken/*`, autorizada só pelo `access_links.token`
+   ativo e não expirado/revogado).
 4. **Nunca confie em IDs vindos do client para decidir propriedade.** Em
    rotas autenticadas, a posse é garantida pelo RLS (`auth.uid() = owner_id`)
    — não adicione um `.eq("owner_id", bodyOwnerId)` vindo do request. Em
    rotas públicas, a posse é o token (`public_token`/`guest_token`), nunca um
-   ID numérico/uuid adivinhável sozinho.
+   ID numérico/uuid adivinhável sozinho (`public_token`, `guest_token`,
+   `qr_token` ou token de `access_links`).
 5. **Nunca escreva SQL concatenando strings.** Use sempre o query builder do
    Supabase (`.eq()`, `.ilike()`, etc.) ou, se uma migração precisar de SQL
    dinâmico, use identificadores validados por allowlist — nunca interpole
@@ -112,8 +135,22 @@ depois de qualquer bump.
     se houver abuso.
 11. **Condição de corrida na checagem de lotação:** o `LIMIT_REACHED` faz
     "ler contagem, depois inserir" sem lock/transação — duas confirmações
-    simultâneas no último lugar podem, em teoria, ambas passar. Não é uma
-    falha de segurança per se, mas é relevante para o modo anti-penetra
-    futuro (onde estourar a lotação tem consequência física). Se for
-    endurecer isso, use uma função Postgres com `select ... for update` ou
-    uma constraint/trigger no banco, não apenas checagem na aplicação.
+    simultâneas no último lugar podem, em teoria, ambas passar. O check-in
+    na porta **não** tem esse problema (é um único `update ... where
+    status = 'active' returning *` em `checkin_credential`). Se for
+    endurecer a lotação, use uma função Postgres com `select ... for update`
+    ou uma constraint/trigger no banco, não apenas checagem na aplicação.
+12. **Pagamento: nunca confie no payload do webhook.** Add-ons só são
+    ativados em `POST /api/webhooks/mercadopago`, que valida `x-signature`
+    (quando `MERCADOPAGO_WEBHOOK_SECRET` existe) e **sempre** rebusca o
+    pagamento na API do Mercado Pago, usando só essa resposta. A linha
+    `payments` com `status='pending'` criada no checkout é auditoria, não
+    liberação. Idempotência via `payments.provider_payment_id` unique.
+    `event_addons`/`payments` só têm policy de `select` para o dono —
+    escrita é exclusiva da service role. `MERCADOPAGO_ACCESS_TOKEN` segue a
+    mesma regra da service-role key: só servidor.
+13. **Funções `security definer`** (ex.: `checkin_credential`) precisam de
+    `EXECUTE` revogado de `public`/`anon` e concedido só à `service_role`,
+    para não serem chamáveis direto pela API REST do Supabase.
+14. **O anti-penetra é grátis por princípio de produto.** Não coloque QR /
+    validação atrás de add-on pago; preços vivem só em `packages/pricing`.
