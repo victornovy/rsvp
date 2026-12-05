@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { AppHeader } from "@/components/AppHeader";
 import { EventForm } from "@/components/EventForm";
+import { getPeopleCap } from "@/lib/addons";
 
 export default async function EditEventPage({
   params,
@@ -22,6 +23,8 @@ export default async function EditEventPage({
     notFound();
   }
 
+  const peopleCap = await getPeopleCap(supabase, event.id);
+
   return (
     <>
       <AppHeader
@@ -31,7 +34,7 @@ export default async function EditEventPage({
       />
       <main className="mx-auto max-w-xl px-4 py-8 sm:px-6">
         <h1 className="mb-6 font-display text-2xl text-ink">Editar evento</h1>
-        <EventForm mode="edit" event={event} />
+        <EventForm mode="edit" event={event} peopleCap={peopleCap} />
       </main>
     </>
   );

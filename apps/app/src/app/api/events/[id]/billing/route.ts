@@ -1,6 +1,6 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { apiError, apiOk, internalError } from "@/lib/api-response";
-import { getEffectiveMaxPeople } from "@/lib/addons";
+import { getPeopleCap } from "@/lib/addons";
 
 export async function GET(
   _request: Request,
@@ -52,11 +52,18 @@ export async function GET(
   }
 
   const activeAddons = (addons ?? []).filter((a) => a.status === "active");
-  const effectiveMaxPeople = await getEffectiveMaxPeople(supabase, event.id, event.max_people);
+  let peopleCap: number;
+  try {
+    peopleCap = await getPeopleCap(supabase, event.id);
+  } catch (err) {
+    return internalError("/api/events/[id]/billing", err);
+  }
 
   return apiOk({
     baseMaxPeople: event.max_people,
-    effectiveMaxPeople,
+    effectiveMaxPeople: Math.min(event.max_people, peopleCap),
+    // Teto contratado: até onde o organizador pode subir o max_people.
+    peopleCap,
     isPaid: event.is_paid,
     adsRemoved: activeAddons.some((a) => a.addon === "remove_ads"),
     customDomain: activeAddons.some((a) => a.addon === "custom_domain"),

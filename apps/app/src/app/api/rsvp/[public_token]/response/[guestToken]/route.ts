@@ -1,5 +1,5 @@
 import { createSupabaseServiceClient } from "@rsvp/db";
-import { apiError, apiOk, internalError } from "@/lib/api-response";
+import { apiError, apiOk, dbWriteError, internalError } from "@/lib/api-response";
 import { rsvpResponseSchema } from "@/lib/validation";
 import { ensureCredential } from "@/lib/credentials";
 import { getEffectiveMaxPeople } from "@/lib/addons";
@@ -63,7 +63,12 @@ export async function PATCH(
       return internalError("/api/rsvp/[public_token]/response/[guestToken]", countError);
     }
 
-    const effectiveMaxPeople = await getEffectiveMaxPeople(supabase, event.id, event.max_people);
+    let effectiveMaxPeople: number;
+    try {
+      effectiveMaxPeople = await getEffectiveMaxPeople(supabase, event.id, event.max_people);
+    } catch (err) {
+      return internalError("/api/rsvp/[public_token]/response/[guestToken]", err);
+    }
 
     if ((confirmedCount ?? 0) + 1 > effectiveMaxPeople) {
       return apiError(
@@ -86,7 +91,9 @@ export async function PATCH(
     .single();
 
   if (updateError) {
-    return internalError("/api/rsvp/[public_token]/response/[guestToken]", updateError);
+    // RS409 do trigger guests_enforce_capacity (corrida na última vaga) vira
+    // LIMIT_REACHED.
+    return dbWriteError("/api/rsvp/[public_token]/response/[guestToken]", updateError);
   }
 
   if (event.anti_penetra && updated.response === "yes") {

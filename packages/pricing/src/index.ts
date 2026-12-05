@@ -15,6 +15,13 @@ export interface ScaleTier {
  * anti-penetra feature is deliberately absent from this list: it is
  * included free on every event, paid add-ons or not.
  */
+/**
+ * Máximo de pessoas confirmadas por evento no plano grátis. Acima disso só
+ * com um add-on `scale` ativo. Espelhado no banco pela migração
+ * 20261206000000_enforce_people_limit.sql — mude os dois juntos.
+ */
+export const FREE_PEOPLE_LIMIT = 25;
+
 export const SCALE_TIERS: ScaleTier[] = [
   { peopleLimit: 50, amountCents: 2990 },
   { peopleLimit: 100, amountCents: 4990 },

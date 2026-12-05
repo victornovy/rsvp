@@ -374,13 +374,19 @@ onde um add-on é ativado. Nunca confia no corpo da notificação:
      usa `greatest`) e seta `is_paid=true`; os outros dois só setam
      `is_paid=true` e ficam de flag pra `hasActiveAddon` checar depois.
 
-**4. Enforcement do teto —** `lib/addons.ts` →
-`getEffectiveMaxPeople(supabase, eventId, baseMaxPeople)`. Usado tanto no
-`confirm` quanto no `response` do RSVP: o teto efetivo é o maior valor
-entre `events.max_people` e o `people_limit` de um add-on `scale` ativo —
-redundante com o webhook já ter atualizado `max_people` diretamente, mas é
-a fonte de verdade explícita que a Fase 4 pede, e cobre qualquer cenário
-em que as duas colunas fiquem dessincronizadas.
+**4. Enforcement do teto —** `lib/addons.ts`. `getPeopleCap` é o teto
+contratado: `FREE_PEOPLE_LIMIT` (25, em `packages/pricing`) ou o maior
+`people_limit` de um add-on `scale` ativo. `getEffectiveMaxPeople` é a
+lotação que vale para o RSVP: o **menor** entre `events.max_people` e esse
+teto. Criar ou editar um evento com `max_people` acima do teto responde
+`PLAN_LIMIT` (402), e o formulário não oferece valores acima dele. O banco
+repete as regras (migração `20261206000000_enforce_people_limit.sql`): o
+dono não consegue subir `max_people` além do teto nem pela API REST do
+Supabase, só escreve as colunas de `events` que o formulário usa
+(permissão por coluna — `is_paid` é exclusivo do webhook), e nenhuma confirmação passa da lotação — o
+trigger trava a linha do evento, o que também elimina a corrida de duas
+confirmações simultâneas na última vaga. Essas regras têm testes em
+`supabase/tests/` (`pnpm db:test` com o banco local no ar), que rodam no CI.
 
 **5. Anúncios —** `<AdSlot />` (`apps/app/src/components/AdSlot.tsx`) só
 renderiza quando `NEXT_PUBLIC_ADSENSE_CLIENT` existe **e** o evento não

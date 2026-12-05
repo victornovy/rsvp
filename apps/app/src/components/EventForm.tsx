@@ -8,10 +8,17 @@ import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/Switch";
 import { ImagePlusIcon, XIcon } from "@/components/icons";
 import { useToast } from "@/components/ui/Toast";
+import { FREE_PEOPLE_LIMIT } from "@/lib/pricing";
 
 interface EventFormProps {
   mode: "create" | "edit";
   event?: Event;
+  /**
+   * Teto contratado do evento (25 grátis ou o add-on `scale`). O servidor e
+   * o banco aplicam o mesmo limite; aqui é só para a UI não oferecer um
+   * valor que vai ser recusado.
+   */
+  peopleCap: number;
 }
 
 function toLocalDateTimeInput(iso?: string) {
@@ -44,14 +51,21 @@ function FormSection({
   );
 }
 
-export function EventForm({ mode, event }: EventFormProps) {
+export function EventForm({ mode, event, peopleCap }: EventFormProps) {
   const router = useRouter();
   const toast = useToast();
   const [title, setTitle] = useState(event?.title ?? "");
   const [eventDate, setEventDate] = useState(toLocalDateTimeInput(event?.event_date));
   const [location, setLocation] = useState(event?.location ?? "");
   const [description, setDescription] = useState(event?.description ?? "");
-  const [maxPeople, setMaxPeople] = useState(event?.max_people ?? 25);
+  // Um evento que já está acima do teto (ex.: add-on cancelado) pode manter
+  // o valor atual, só não pode subir mais.
+  const maxPeopleCeiling = Math.max(peopleCap, event?.max_people ?? 0);
+  const [maxPeople, setMaxPeople] = useState(
+    Math.min(event?.max_people ?? FREE_PEOPLE_LIMIT, maxPeopleCeiling),
+  );
+  const clampPeople = (n: number) =>
+    Math.min(maxPeopleCeiling, Math.max(1, Number.isFinite(n) ? Math.trunc(n) : 1));
   const [antiPenetra, setAntiPenetra] = useState(event?.anti_penetra ?? false);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(event?.image_url ?? null);
@@ -238,7 +252,7 @@ export function EventForm({ mode, event }: EventFormProps) {
           <div className="mt-1.5 flex w-full items-center justify-between rounded-2xl border border-line bg-card px-2 py-1.5">
             <button
               type="button"
-              onClick={() => setMaxPeople((n) => Math.max(1, n - 1))}
+              onClick={() => setMaxPeople((n) => clampPeople(n - 1))}
               className="flex h-9 w-9 items-center justify-center rounded-full text-lg font-semibold text-ink-muted transition hover:bg-black/[0.04] hover:text-ink"
               aria-label="Diminuir"
             >
@@ -248,19 +262,26 @@ export function EventForm({ mode, event }: EventFormProps) {
               required
               type="number"
               min={1}
+              max={maxPeopleCeiling}
               value={maxPeople}
-              onChange={(e) => setMaxPeople(Number(e.target.value))}
+              onChange={(e) => setMaxPeople(clampPeople(Number(e.target.value)))}
               className="w-16 border-0 bg-transparent text-center font-mono text-lg text-ink focus:outline-none"
             />
             <button
               type="button"
-              onClick={() => setMaxPeople((n) => n + 1)}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-lg font-semibold text-ink-muted transition hover:bg-black/[0.04] hover:text-ink"
+              onClick={() => setMaxPeople((n) => clampPeople(n + 1))}
+              disabled={maxPeople >= maxPeopleCeiling}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-lg font-semibold text-ink-muted transition hover:bg-black/[0.04] hover:text-ink disabled:opacity-30"
               aria-label="Aumentar"
             >
               +
             </button>
           </div>
+          <p className="mt-1.5 text-xs text-ink-muted">
+            {mode === "create"
+              ? `Plano grátis: até ${FREE_PEOPLE_LIMIT} pessoas. Depois de criar o evento, dá para liberar mais no painel "Plano do evento".`
+              : `O plano deste evento permite até ${peopleCap} pessoas. Para liberar mais, use o painel "Plano do evento" na página do evento.`}
+          </p>
         </div>
 
         <Switch

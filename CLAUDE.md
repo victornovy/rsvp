@@ -21,7 +21,8 @@ etc.) estão em [`docs/BACKLOG.md`](docs/BACKLOG.md) e **não devem ser
 implementadas a menos que explicitamente pedido**. Também fora de escopo por
 ora: roteamento real do `custom_domain` (o add-on é vendido e registrado,
 mas não há DNS/certificado) e envio automático em massa por WhatsApp.
-Não existem testes automatizados ainda.
+Testes automatizados existem só para o banco (`supabase/tests/`, rodam no
+CI); app e marketing ainda não têm.
 
 ## Arquitetura
 
@@ -52,6 +53,7 @@ pnpm typecheck            # todos os pacotes
 pnpm --filter @rsvp/app typecheck
 pnpm build:app             # ou build:marketing
 pnpm db:types              # regenera packages/db/src/types.generated.ts
+pnpm db:test               # testes de banco (precisa de `supabase db start`)
 ```
 
 Migrações vivem em `/supabase/migrations/*.sql` e são aplicadas com
@@ -138,13 +140,25 @@ depois de qualquer bump.
     "resolvido". Antes de abrir esses endpoints para tráfego real em
     produção, considere adicionar throttling (ex.: por IP/token) e captcha
     se houver abuso.
-11. **Condição de corrida na checagem de lotação:** o `LIMIT_REACHED` faz
-    "ler contagem, depois inserir" sem lock/transação — duas confirmações
-    simultâneas no último lugar podem, em teoria, ambas passar. O check-in
-    na porta **não** tem esse problema (é um único `update ... where
-    status = 'active' returning *` em `checkin_credential`). Se for
-    endurecer a lotação, use uma função Postgres com `select ... for update`
-    ou uma constraint/trigger no banco, não apenas checagem na aplicação.
+11. **Limite do plano e lotação são garantidos no banco** (migração
+    `20261206000000_enforce_people_limit.sql`, testada em
+    `supabase/tests/`). Em `events`, `anon` não escreve e `authenticated`
+    só tem `INSERT`/`UPDATE` **por coluna** — `is_paid`, `id`, timestamps
+    e, depois de criado, `owner_id`/`public_token` são só da service role.
+    Coluna nova que o organizador deve editar precisa entrar no grant (numa
+    migração nova). O trigger `events_enforce_plan_limits` impede
+    `anon`/`authenticated` de subir `max_people` acima do teto contratado
+    (`FREE_PEOPLE_LIMIT` = 25 em `packages/pricing`, ou o maior
+    `people_limit` de um `scale` ativo). O trigger `guests_enforce_capacity`
+    trava a linha do evento (`for update`) e recusa qualquer confirmação
+    além da lotação efetiva (menor entre `max_people` e o teto), inclusive
+    vinda da service role — isso fecha a corrida do "ler contagem, depois
+    inserir". As checagens nas rotas continuam como pré-validação com
+    mensagem clara; erros do banco (`RS402`/`RS409`/`42501`) são traduzidos
+    por `dbWriteError()` em `apps/app/src/lib/api-response.ts`. Nunca leia
+    `events.max_people` sozinho como limite — use `getEffectiveMaxPeople`.
+    O 25 está duplicado no SQL; `supabase/tests/db-integration.sh` falha no
+    CI se os dois divergirem. Mudou essas regras? Atualize os testes.
 12. **Pagamento: nunca confie no payload do webhook.** Add-ons só são
     ativados em `POST /api/webhooks/mercadopago`, que valida `x-signature`
     (quando `MERCADOPAGO_WEBHOOK_SECRET` existe) e **sempre** rebusca o

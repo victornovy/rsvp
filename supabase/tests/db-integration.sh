@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Testes de banco que o pgTAP (supabase/tests/database) não cobre por rodar
+# numa única sessão/transação:
+#
+#   1. FREE_PEOPLE_LIMIT em packages/pricing é o mesmo 25 do SQL
+#      (event_people_cap / enforce_event_plan_limits).
+#   2. Duas confirmações simultâneas na última vaga: a segunda espera a
+#      primeira (trava da linha do evento) e é recusada com RS409.
+#
+# Precisa do banco local no ar (`supabase db start`). Grava fixtures de
+# verdade (commit) e apaga tudo no fim.
+#
+#   DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres \
+#     supabase/tests/db-integration.sh
+set -euo pipefail
+
+DB_URL="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+USER_ID="00000000-0000-0000-0000-0000000000c1"
+EVENT_ID="30000000-0000-0000-0000-0000000000c1"
+
+psql_q() { psql "$DB_URL" -X -v ON_ERROR_STOP=1 -qtA "$@"; }
+
+cleanup() {
+  psql_q -c "delete from auth.users where id = '$USER_ID'" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+fail() { echo "FALHOU: $*" >&2; exit 1; }
+
+# 1) limite grátis igual no TypeScript e no SQL ------------------------------
+
+ts_limit="$(sed -nE 's/^export const FREE_PEOPLE_LIMIT = ([0-9]+);.*/\1/p' \
+  "$ROOT/packages/pricing/src/index.ts")"
+[ -n "$ts_limit" ] || fail "FREE_PEOPLE_LIMIT não encontrado em packages/pricing/src/index.ts"
+
+cleanup
+psql_q <<SQL >/dev/null
+insert into auth.users (id, email) values ('$USER_ID', 'race@test.local');
+insert into public.events (id, owner_id, title, event_date, public_token, max_people)
+  values ('$EVENT_ID', '$USER_ID', 'race', now(), 'race-$EVENT_ID', 1);
+SQL
+
+sql_limit="$(psql_q -c "select public.event_people_cap('$EVENT_ID')")"
+[ "$ts_limit" = "$sql_limit" ] \
+  || fail "FREE_PEOPLE_LIMIT ($ts_limit) diverge do teto no SQL ($sql_limit)"
+
+over_limit="$(psql_q <<SQL 2>&1 || true
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"$USER_ID","role":"authenticated"}', false);
+insert into public.events (owner_id, title, event_date, public_token, max_people)
+  values ('$USER_ID', 'x', now(), 'race-over', $((ts_limit + 1)));
+SQL
+)"
+grep -q "max_people above plan limit" <<<"$over_limit" \
+  || fail "evento com $((ts_limit + 1)) pessoas deveria ser recusado no SQL; saída: $over_limit"
+echo "ok 1 - limite grátis igual no TypeScript e no SQL ($ts_limit)"
+
+# 2) corrida na última vaga (max_people = 1) ---------------------------------
+
+# Sessão A confirma e segura a transação aberta por 2s.
+psql_q <<SQL >/dev/null &
+set role service_role;
+begin;
+insert into public.guests (event_id, name, response, guest_token)
+  values ('$EVENT_ID', 'A', 'yes', 'race-a');
+select pg_sleep(2);
+commit;
+SQL
+session_a=$!
+
+sleep 0.5
+
+# Sessão B tenta a mesma vaga enquanto A ainda não commitou.
+start=$(date +%s%N)
+session_b="$(psql_q <<SQL 2>&1 || true
+set role service_role;
+insert into public.guests (event_id, name, response, guest_token)
+  values ('$EVENT_ID', 'B', 'yes', 'race-b');
+SQL
+)"
+waited_ms=$(( ($(date +%s%N) - start) / 1000000 ))
+wait "$session_a"
+
+grep -q "event capacity reached" <<<"$session_b" \
+  || fail "a segunda confirmação deveria ser recusada; saída: $session_b"
+[ "$waited_ms" -ge 1000 ] \
+  || fail "a segunda confirmação deveria esperar a primeira (esperou ${waited_ms}ms)"
+
+confirmed="$(psql_q -c "select count(*) from public.guests where event_id = '$EVENT_ID' and response = 'yes'")"
+[ "$confirmed" = "1" ] || fail "esperava 1 confirmado, há $confirmed"
+echo "ok 2 - confirmações simultâneas na última vaga: só uma entra (B esperou ${waited_ms}ms)"

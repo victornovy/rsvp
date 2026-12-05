@@ -7,6 +7,7 @@
     "dev:marketing": "pnpm --filter @rsvp/marketing dev",
     "build:app": "pnpm --filter @rsvp/app build",
     "build:marketing": "pnpm --filter @rsvp/marketing build",
+    "db:test": "supabase test db && supabase/tests/db-integration.sh",
     "db:types": "supabase gen types typescript --remote --schema public > packages/db/src/types.generated.ts",
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck"

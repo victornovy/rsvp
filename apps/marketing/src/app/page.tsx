@@ -1,6 +1,7 @@
 import { CtaButton } from "@/components/CtaButton";
 import { JsonLd } from "@/components/JsonLd";
 import { APP_URL } from "@/lib/site";
+import { FREE_PEOPLE_LIMIT } from "@rsvp/pricing";
 
 const STEPS = [
   {
@@ -36,7 +37,7 @@ const FAQ = [
   {
     question: "Quantos convidados posso confirmar de graça?",
     answer:
-      "Até 25 pessoas por evento, sem custo. Pra mais gente, é só liberar o add-on de escala — o evento não para de aceitar confirmações, só fica bloqueado até você ampliar.",
+      `Até ${FREE_PEOPLE_LIMIT} pessoas por evento, sem custo. Pra mais gente, é só liberar o add-on de escala — o evento não para de aceitar confirmações, só fica bloqueado até você ampliar.`,
   },
   {
     question: "Preciso instalar algum aplicativo?",
@@ -98,7 +99,7 @@ export default function LandingPage() {
             Criar evento grátis
           </CtaButton>
           <p className="mt-3 text-xs text-white/50">
-            Grátis até 25 convidados. Anti-penetra incluso, sempre.
+            Grátis até {FREE_PEOPLE_LIMIT} convidados. Anti-penetra incluso, sempre.
           </p>
         </div>
       </section>

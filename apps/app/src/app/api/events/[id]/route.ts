@@ -1,6 +1,7 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { apiError, apiOk, internalError } from "@/lib/api-response";
+import { apiError, apiOk, dbWriteError, internalError, planLimitError } from "@/lib/api-response";
 import { eventUpdateSchema } from "@/lib/validation";
+import { getPeopleCap } from "@/lib/addons";
 
 export async function PATCH(
   request: Request,
@@ -28,6 +29,35 @@ export async function PATCH(
 
   let overCapacityBy: number | null = null;
   if (parsed.data.max_people !== undefined) {
+    const { data: current, error: currentError } = await supabase
+      .from("events")
+      .select("max_people")
+      .eq("id", params.id)
+      .maybeSingle();
+
+    if (currentError) {
+      return internalError("/api/events/[id]", currentError);
+    }
+    if (!current) {
+      // RLS: evento inexistente ou de outro organizador.
+      return apiError("NOT_FOUND", "Evento não encontrado.", 404);
+    }
+
+    // Só aumento é barrado pelo teto contratado (25 grátis ou o add-on
+    // `scale`); manter ou reduzir é sempre permitido. Mesma regra do trigger
+    // events_enforce_plan_limits no banco.
+    if (parsed.data.max_people > current.max_people) {
+      let cap: number;
+      try {
+        cap = await getPeopleCap(supabase, params.id);
+      } catch (err) {
+        return internalError("/api/events/[id]", err);
+      }
+      if (parsed.data.max_people > cap) {
+        return planLimitError(cap);
+      }
+    }
+
     const { count: confirmedCount } = await supabase
       .from("guests")
       .select("id", { count: "exact", head: true })
@@ -51,7 +81,7 @@ export async function PATCH(
     if (error.code === "PGRST116") {
       return apiError("NOT_FOUND", "Evento não encontrado.", 404);
     }
-    return internalError("/api/events/[id]", error);
+    return dbWriteError("/api/events/[id]", error);
   }
 
   // O limite menor não apaga ninguém — só passa a bloquear novas

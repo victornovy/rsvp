@@ -1,5 +1,6 @@
 import { createSupabaseServiceClient } from "@rsvp/db";
 import { apiError, apiOk, internalError } from "@/lib/api-response";
+import { getEffectiveMaxPeople } from "@/lib/addons";
 
 export async function GET(
   _request: Request,
@@ -29,9 +30,16 @@ export async function GET(
     .eq("event_id", event.id)
     .eq("response", "yes");
 
+  let effectiveMaxPeople: number;
+  try {
+    effectiveMaxPeople = await getEffectiveMaxPeople(supabase, event.id, event.max_people);
+  } catch (err) {
+    return internalError("/api/rsvp/[public_token]", err);
+  }
+
   return apiOk({
-    event,
+    event: { ...event, max_people: effectiveMaxPeople },
     confirmed_count: confirmedCount ?? 0,
-    spots_remaining: Math.max(event.max_people - (confirmedCount ?? 0), 0),
+    spots_remaining: Math.max(effectiveMaxPeople - (confirmedCount ?? 0), 0),
   });
 }

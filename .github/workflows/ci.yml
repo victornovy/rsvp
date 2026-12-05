@@ -1,7 +1,9 @@
 # CI — roda em todo PR e em push na main.
 # - app: typecheck de todos os pacotes + build dos dois apps Next.js.
-# - migrations: sobe um Postgres limpo (Docker) e aplica todas as migrações,
-#   garantindo que a sequência inteira em supabase/migrations funciona.
+# - migrations: sobe um Postgres limpo (Docker), aplica todas as migrações,
+#   garantindo que a sequência inteira em supabase/migrations funciona, e roda
+#   os testes de banco (pgTAP em supabase/tests/database + concorrência e
+#   sincronia do limite grátis em supabase/tests/db-integration.sh).
 # A prévia das migrações em produção fica em supabase-dry-run.yml (precisa
 # dos secrets do environment "Secret").
 name: CI
@@ -72,3 +74,9 @@ jobs:
           # config.jsonc referencia essas variáveis; no CI só precisam existir.
           SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: placeholder
           SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: placeholder
+
+      - name: Testes de banco (pgTAP)
+        run: supabase test db
+
+      - name: Testes de banco (concorrência e limite grátis)
+        run: supabase/tests/db-integration.sh

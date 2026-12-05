@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FREE_PEOPLE_LIMIT } from "@/lib/pricing";
 
 export const eventCreateSchema = z.object({
   title: z.string().trim().min(1, "Título é obrigatório").max(200),
@@ -6,7 +7,7 @@ export const eventCreateSchema = z.object({
   event_date: z.string().datetime({ offset: true }).or(z.string().min(1)),
   location: z.string().trim().max(300).optional().nullable(),
   image_url: z.string().url().optional().nullable(),
-  max_people: z.coerce.number().int().min(1).max(100000).default(25),
+  max_people: z.coerce.number().int().min(1).max(100000).default(FREE_PEOPLE_LIMIT),
   anti_penetra: z.boolean().default(false),
   whatsapp_message_template: z.string().trim().max(1000).optional().nullable(),
 });
