@@ -1,0 +1,68 @@
+# Prévia das migrações — em PRs que alteram supabase/migrations, mostra quais
+# migrações seriam aplicadas no banco de produção, sem aplicar nada.
+#
+# Usa o environment "Secret" porque é lá que ficam os secrets do
+# Supabase (SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD, SUPABASE_PROJECT_REF).
+# Se o environment exigir aprovação, este job também espera por ela.
+name: Supabase dry-run
+
+on:
+  pull_request:
+    paths:
+      - supabase/migrations/**
+
+concurrency:
+  group: supabase-dry-run-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  dry-run:
+    name: Migrações pendentes em produção
+    # Forks não recebem secrets; só PRs do próprio repositório.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment: Secret
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+    steps:
+      - name: Verificar secrets
+        env:
+          # Só para diagnóstico: detecta valores salvos como "variable" em vez
+          # de "secret". Nada é impresso além de sim/não.
+          HAS_VAR_SUPABASE_ACCESS_TOKEN: ${{ vars.SUPABASE_ACCESS_TOKEN != '' }}
+          HAS_VAR_SUPABASE_DB_PASSWORD: ${{ vars.SUPABASE_DB_PASSWORD != '' }}
+          HAS_VAR_SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF != '' }}
+        run: |
+          missing=0
+          for v in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_REF; do
+            has_var="HAS_VAR_$v"
+            if [ -n "${!v}" ]; then
+              echo "$v: secret ok"
+            elif [ "${!has_var}" = "true" ]; then
+              echo "::error::$v está cadastrado como VARIABLE, não como SECRET. Recadastre em Settings → Environments → Secret → Environment secrets."
+              missing=1
+            else
+              echo "::error::$v não encontrado nem como secret nem como variable no environment Secret (nem no repositório)."
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+
+      # link usa o connection pooler (IPv4). O host direto do banco
+      # (db.<ref>.supabase.co) é só IPv6, que os runners do GitHub não têm.
+      - name: Vincular projeto
+        run: supabase link --project-ref "$SUPABASE_PROJECT_REF" --yes
+
+      - name: Migrações pendentes
+        run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --dry-run

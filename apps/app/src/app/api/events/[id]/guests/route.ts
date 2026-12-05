@@ -1,5 +1,5 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { apiError, apiOk } from "@/lib/api-response";
+import { apiError, apiOk, internalError } from "@/lib/api-response";
 import { fetchGuestRows, type GuestFilters } from "@/lib/guest-rows";
 
 const RESPONSE_VALUES = ["yes", "no", "pending"] as const;
@@ -35,7 +35,7 @@ export async function GET(
   try {
     guests = await fetchGuestRows(supabase, params.id, filters);
   } catch (err) {
-    return apiError("INTERNAL_ERROR", err instanceof Error ? err.message : "Erro inesperado.", 500);
+    return internalError("/api/events/[id]/guests", err);
   }
 
   const { data: allGuests, error: countsError } = await supabase
@@ -44,7 +44,7 @@ export async function GET(
     .eq("event_id", params.id);
 
   if (countsError) {
-    return apiError("INTERNAL_ERROR", countsError.message, 500);
+    return internalError("/api/events/[id]/guests", countsError);
   }
 
   const counts = {

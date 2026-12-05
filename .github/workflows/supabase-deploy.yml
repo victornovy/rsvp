@@ -1,0 +1,56 @@
+# Deploy do banco — aplica migrações novas no projeto Supabase de produção
+# quando elas chegam na main (ou manualmente, pela aba Actions).
+#
+# Secrets necessários, como environment secrets do environment "Secret"
+# (Settings → Environments → Secret):
+#   SUPABASE_ACCESS_TOKEN  — token pessoal (supabase.com/dashboard/account/tokens)
+#   SUPABASE_DB_PASSWORD   — senha do Postgres do projeto
+#   SUPABASE_PROJECT_REF   — ref do projeto (o "xxxx" de xxxx.supabase.co)
+#
+# Atenção à ordem: a Netlify publica o front sozinha, em paralelo. Escreva
+# migrações compatíveis com o código anterior (ex.: adicionar coluna antes
+# de usá-la, nunca renomear/remover direto).
+name: Supabase deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - supabase/migrations/**
+  workflow_dispatch:
+
+# Nunca duas aplicações de migração ao mesmo tempo; não cancela a que já roda.
+concurrency:
+  group: supabase-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Aplicar migrações em produção
+    runs-on: ubuntu-latest
+    # Permite exigir aprovação manual em Settings → Environments → Secret.
+    environment: Secret
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+
+      # link usa o connection pooler (IPv4). O host direto do banco
+      # (db.<ref>.supabase.co) é só IPv6, que os runners do GitHub não têm.
+      - name: Vincular projeto
+        run: supabase link --project-ref "$SUPABASE_PROJECT_REF" --yes
+
+      - name: Migrações pendentes
+        run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --dry-run
+
+      - name: Aplicar
+        run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes

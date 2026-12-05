@@ -1,6 +1,6 @@
 import { generateToken } from "@rsvp/db";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { apiError, apiOk } from "@/lib/api-response";
+import { apiError, apiOk, internalError } from "@/lib/api-response";
 import { eventCreateSchema } from "@/lib/validation";
 
 export async function POST(request: Request) {
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
     .single();
 
   if (error) {
-    return apiError("INTERNAL_ERROR", error.message, 500);
+    return internalError("/api/events", error);
   }
 
   return apiOk({ event: data }, { status: 201 });

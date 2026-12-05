@@ -1,5 +1,5 @@
 import { createSupabaseServiceClient } from "@rsvp/db";
-import { apiError, apiOk } from "@/lib/api-response";
+import { apiError, apiOk, internalError } from "@/lib/api-response";
 
 export async function GET(
   _request: Request,
@@ -16,7 +16,7 @@ export async function GET(
     .maybeSingle();
 
   if (error) {
-    return apiError("INTERNAL_ERROR", error.message, 500);
+    return internalError("/api/rsvp/[public_token]", error);
   }
 
   if (!event) {

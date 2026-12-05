@@ -1,5 +1,5 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { apiError, apiOk } from "@/lib/api-response";
+import { apiError, apiOk, internalError } from "@/lib/api-response";
 import { eventUpdateSchema } from "@/lib/validation";
 
 export async function PATCH(
@@ -51,7 +51,7 @@ export async function PATCH(
     if (error.code === "PGRST116") {
       return apiError("NOT_FOUND", "Evento não encontrado.", 404);
     }
-    return apiError("INTERNAL_ERROR", error.message, 500);
+    return internalError("/api/events/[id]", error);
   }
 
   // O limite menor não apaga ninguém — só passa a bloquear novas

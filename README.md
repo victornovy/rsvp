@@ -43,10 +43,17 @@ Netlify.
 ## 1. Criar o projeto Supabase
 
 1. Crie um projeto em https://supabase.com/dashboard.
-2. Em **Project Settings > API**, anote `Project URL`, `anon public key` e
-   `service_role key`.
-3. Instale a CLI do Supabase (`brew install supabase/tap/supabase` ou veja a
-   [documentação oficial](https://supabase.com/docs/guides/cli)).
+2. Em **Project Settings > API Keys**, anote a **publishable key**
+   (`sb_publishable_...`) e crie/anote uma **secret key** (`sb_secret_...`);
+   a `Project URL` fica em **Project Settings > Data API**. O projeto usa o
+   padrão novo de chaves do Supabase — as chaves legadas (`anon` /
+   `service_role`) também funcionam como valor nas mesmas variáveis, mas o
+   Supabase recomenda migrar.
+3. Instale a CLI do Supabase **v3** (`brew install supabase/tap/supabase`,
+   `npx supabase@latest` ou veja a
+   [documentação oficial](https://supabase.com/docs/guides/cli)). O CI usa a
+   3.5.0. Atenção: na v3, comandos de banco (`db push`, `gen types`) miram o
+   banco **local** por padrão — para o projeto remoto é preciso `--remote`.
 4. Faça login e linke o projeto:
    ```bash
    supabase login
@@ -56,8 +63,12 @@ Netlify.
 ## 2. Rodar a migração
 
 ```bash
-supabase db push
+supabase db push --remote
 ```
+
+Depois do primeiro deploy, isso passa a ser feito pelo CI a cada merge na
+`main` (ver [CI/CD](#cicd)) — o comando manual fica para o setup inicial ou
+emergências.
 
 Isso aplica `/supabase/migrations/*.sql`, criando as tabelas `events`,
 `guests`, `credentials`, `access_links`, `event_addons`, `payments`, as
@@ -75,9 +86,16 @@ adiciona o add-on `whatsapp` e a coluna `events.whatsapp_message_template`
 Para desenvolver localmente com Postgres em Docker em vez do projeto remoto:
 
 ```bash
-supabase start
-supabase db reset   # aplica as migrations no banco local
+cp supabase/.env.example supabase/.env   # client ID/secret do Google (opcional)
+supabase start      # sobe o stack local (Postgres, Auth, Storage, Studio)
+supabase db reset   # reaplica as migrations do zero no banco local
 ```
+
+A configuração do stack local fica em `supabase/config.jsonc` (formato da
+CLI v3): portas, `site_url`/redirect de `http://localhost:3000/auth/callback`
+e o provider Google, cujas credenciais vêm de `supabase/.env` (ignorado pelo
+git). Esse arquivo vale **só para o ambiente local** — as configurações de
+Auth do projeto de produção continuam no dashboard (passo 3).
 
 ### Gerar os tipos TypeScript
 
@@ -88,10 +106,11 @@ espelhando o schema). Depois de alterar as migrations, regenere com:
 pnpm db:types
 ```
 
-O script usa `supabase gen types typescript --linked`, que gera os tipos a
+O script usa `supabase gen types typescript --remote`, que gera os tipos a
 partir do projeto remoto já conectado via `supabase link` (não precisa de
-`supabase start`/Docker). Se estiver desenvolvendo contra o Postgres local,
-troque o script para `--local` em vez de `--linked`.
+`supabase start`/Docker). Para gerar a partir do Postgres local, rode
+`supabase gen types typescript --schema public > packages/db/src/types.generated.ts`
+(sem `--remote`, a CLI v3 usa o banco local).
 
 ## 3. Configurar login com Google
 
@@ -117,8 +136,8 @@ cp apps/marketing/.env.example apps/marketing/.env.local
 | Variável | Descrição |
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | URL do projeto Supabase |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Chave anônima (client-side, respeita RLS) |
-| `SUPABASE_SERVICE_ROLE_KEY` | Chave service role — **usada só em Route Handlers**, nunca no client (necessária para o fluxo público de RSVP, que não passa por RLS) |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key (`sb_publishable_...`) — pública, usada no client e no servidor, respeita RLS |
+| `SUPABASE_SECRET_KEY` | Secret key (`sb_secret_...`, papel `service_role`) — **usada só em Route Handlers**, nunca no client (necessária para o fluxo público de RSVP, que não passa por RLS). Na Netlify, marque como secret |
 | `NEXT_PUBLIC_APP_URL` | URL do app do produto (ex: `http://localhost:3000`) |
 | `NEXT_PUBLIC_MARKETING_URL` | URL da landing (ex: `http://localhost:3001`) |
 | `MERCADOPAGO_ACCESS_TOKEN` | Token de acesso do Mercado Pago — **usado só no servidor** (cria preferências de checkout e consulta pagamentos) |
@@ -138,18 +157,58 @@ pnpm dev:marketing       # http://localhost:3001 (stub)
 ## 6. Deploy na Netlify
 
 Cada app é publicado como um site Netlify separado, apontando para o mesmo
-repositório:
+repositório. A configuração de build fica versionada em
+`apps/app/netlify.toml` e `apps/marketing/netlify.toml` (comando de build,
+`publish`, Node 22 — exigido pelo pnpm 11 — e um `ignore` que pula o build
+quando nada daquele app, de `packages/` ou do lockfile mudou). No painel da
+Netlify só falta:
 
-1. **Base directory:** `apps/app` (ou `apps/marketing`).
-2. **Build command:** `pnpm install && pnpm --filter @rsvp/app build` (ajuste
-   o filtro para `@rsvp/marketing` no segundo site).
-3. **Publish directory:** deixe o plugin oficial da Netlify para Next.js
-   (`@netlify/plugin-nextjs`) cuidar disso — adicione-o via
-   `netlify.toml` ou pela UI da Netlify. Ele não usa nenhuma API exclusiva da
-   Vercel.
-4. Configure as variáveis de ambiente do passo 4 em cada site.
-5. Atualize as Redirect URLs no Supabase Auth com o domínio final de
+1. Em **Build settings**, deixe **Base directory** vazio (raiz do
+   repositório) e defina **Package directory** como `apps/app` (ou
+   `apps/marketing` no segundo site) — é isso que faz a Netlify encontrar o
+   `netlify.toml` certo. Os caminhos dentro dele (`publish`, `ignore`) são
+   relativos à raiz, por isso o publish é `apps/app/.next`. Deixe build
+   command e publish directory em branco no painel (o arquivo prevalece).
+2. O runtime de Next.js (`@netlify/plugin-nextjs`) é detectado
+   automaticamente — não usa nenhuma API exclusiva da Vercel.
+3. Configure as variáveis de ambiente do passo 4 em cada site (segredos
+   nunca vão no `netlify.toml`).
+4. Atualize as Redirect URLs no Supabase Auth com o domínio final de
    produção do app.
+
+O `apps/app/netlify.toml` também envia `X-Robots-Tag: noindex, nofollow` em
+todas as respostas, reforçando o noindex do produto.
+
+## CI/CD
+
+| O quê | Onde | Quando |
+|---|---|---|
+| Typecheck + build dos dois apps | `.github/workflows/ci.yml` (job `app`) | todo PR e push na `main` |
+| Migrações aplicam num Postgres limpo | `.github/workflows/ci.yml` (job `migrations`, `supabase db start` em Docker) | todo PR e push na `main` |
+| Migrações pendentes em produção (dry-run) | `.github/workflows/supabase-dry-run.yml` (environment `production`) | PRs do próprio repo que alterem `supabase/migrations/**` |
+| Deploy do banco (`supabase db push --remote`) | `.github/workflows/supabase-deploy.yml` | push na `main` que altere `supabase/migrations/**`, ou manual (aba Actions) |
+| Deploy do front | Netlify (`apps/*/netlify.toml`) | push na branch configurada no site Netlify |
+
+**Secrets do GitHub** — cadastre como *environment secrets* do environment
+`Secret` (Settings → Environments → Secret), não como repository
+secrets: assim só os jobs que declaram `environment: Secret` (deploy e
+dry-run) recebem a senha do banco:
+
+| Secret | Onde conseguir |
+|---|---|
+| `SUPABASE_ACCESS_TOKEN` | https://supabase.com/dashboard/account/tokens |
+| `SUPABASE_DB_PASSWORD` | senha do Postgres definida ao criar o projeto (Project Settings → Database) |
+| `SUPABASE_PROJECT_REF` | o `xxxx` de `https://xxxx.supabase.co` |
+
+Deploy e dry-run usam o environment `Secret` do GitHub — em Settings →
+Environments → Secret dá pra exigir aprovação manual (vale para os
+dois). Se restringir "Deployment branches" a `main`, o dry-run dos PRs fica
+bloqueado — deixe "No restriction" ou inclua as branches de PR.
+
+**Ordem de deploy.** Front (Netlify) e banco (GitHub Actions) são publicados
+em paralelo. Escreva migrações compatíveis com o código anterior: adicione
+colunas/tabelas antes de usá-las e nunca renomeie ou remova algo que o
+código em produção ainda lê — faça em dois deploys.
 
 ## 7. Configurar Mercado Pago e AdSense
 

@@ -1,5 +1,5 @@
 import { createSupabaseServiceClient } from "@rsvp/db";
-import { apiError, apiOk } from "@/lib/api-response";
+import { apiError, apiOk, internalError } from "@/lib/api-response";
 import { rsvpResponseSchema } from "@/lib/validation";
 import { ensureCredential } from "@/lib/credentials";
 import { getEffectiveMaxPeople } from "@/lib/addons";
@@ -17,7 +17,7 @@ export async function PATCH(
     .maybeSingle();
 
   if (eventError) {
-    return apiError("INTERNAL_ERROR", eventError.message, 500);
+    return internalError("/api/rsvp/[public_token]/response/[guestToken]", eventError);
   }
   if (!event) {
     return apiError("NOT_FOUND", "Evento não encontrado.", 404);
@@ -31,7 +31,7 @@ export async function PATCH(
     .maybeSingle();
 
   if (guestError) {
-    return apiError("INTERNAL_ERROR", guestError.message, 500);
+    return internalError("/api/rsvp/[public_token]/response/[guestToken]", guestError);
   }
   if (!guest) {
     return apiError("NOT_FOUND", "Convidado não encontrado.", 404);
@@ -60,7 +60,7 @@ export async function PATCH(
       .eq("response", "yes");
 
     if (countError) {
-      return apiError("INTERNAL_ERROR", countError.message, 500);
+      return internalError("/api/rsvp/[public_token]/response/[guestToken]", countError);
     }
 
     const effectiveMaxPeople = await getEffectiveMaxPeople(supabase, event.id, event.max_people);
@@ -86,7 +86,7 @@ export async function PATCH(
     .single();
 
   if (updateError) {
-    return apiError("INTERNAL_ERROR", updateError.message, 500);
+    return internalError("/api/rsvp/[public_token]/response/[guestToken]", updateError);
   }
 
   if (event.anti_penetra && updated.response === "yes") {

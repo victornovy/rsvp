@@ -17,7 +17,7 @@ também o `CLAUDE.md` da raiz.
 ## Padrões de segurança específicos deste app
 
 - **Nunca importe `@rsvp/db` aqui além de tipos/constantes públicas.** Este
-  app não deve ter acesso a `SUPABASE_SERVICE_ROLE_KEY` nem à anon key —
+  app não deve ter acesso a `SUPABASE_SECRET_KEY` nem à publishable key —
   ele não fala com o banco. Se uma feature futura exigir isso (ex.: mostrar
   contagem de eventos criados), prefira buscar via uma rota pública de
   `apps/app` em vez de duplicar credenciais Supabase neste app.

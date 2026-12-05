@@ -1,5 +1,5 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { apiError, apiOk } from "@/lib/api-response";
+import { apiError, apiOk, internalError } from "@/lib/api-response";
 
 export async function POST(
   _request: Request,
@@ -22,7 +22,7 @@ export async function POST(
     .eq("revoked", false);
 
   if (error) {
-    return apiError("INTERNAL_ERROR", error.message, 500);
+    return internalError("/api/events/[id]/validator-link/revoke", error);
   }
 
   return apiOk({ revoked: true });

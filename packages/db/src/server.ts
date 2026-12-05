@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { getSupabasePublishableKey, getSupabaseUrl } from "./env";
 import type { Database } from "./types.generated";
 
 export interface CookieToSet {
@@ -18,8 +19,8 @@ export interface CookieAdapter {
  */
 export function createSupabaseServerClient(cookieAdapter: CookieAdapter) {
   return createServerClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    getSupabaseUrl(),
+    getSupabasePublishableKey(),
     {
       cookies: {
         getAll: () => cookieAdapter.getAll(),

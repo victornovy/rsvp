@@ -17,3 +17,6 @@ next-env.d.ts
 .vscode/
 
 client_secret*.json
+
+# Netlify CLI (builds locais)
+.netlify

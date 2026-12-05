@@ -1,5 +1,5 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { apiError, apiOk } from "@/lib/api-response";
+import { apiError, apiOk, internalError } from "@/lib/api-response";
 import { getEffectiveMaxPeople } from "@/lib/addons";
 
 export async function GET(
@@ -22,7 +22,7 @@ export async function GET(
     .maybeSingle();
 
   if (eventError) {
-    return apiError("INTERNAL_ERROR", eventError.message, 500);
+    return internalError("/api/events/[id]/billing", eventError);
   }
   if (!event) {
     return apiError("NOT_FOUND", "Evento não encontrado.", 404);
@@ -45,10 +45,10 @@ export async function GET(
     ]);
 
   if (addonsError) {
-    return apiError("INTERNAL_ERROR", addonsError.message, 500);
+    return internalError("/api/events/[id]/billing", addonsError);
   }
   if (paymentsError) {
-    return apiError("INTERNAL_ERROR", paymentsError.message, 500);
+    return internalError("/api/events/[id]/billing", paymentsError);
   }
 
   const activeAddons = (addons ?? []).filter((a) => a.status === "active");

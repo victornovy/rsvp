@@ -1,5 +1,5 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { apiError, apiOk } from "@/lib/api-response";
+import { apiError, apiOk, internalError } from "@/lib/api-response";
 
 export async function POST(
   _request: Request,
@@ -27,7 +27,7 @@ export async function POST(
     if (error.code === "PGRST116") {
       return apiError("NOT_FOUND", "Link não encontrado.", 404);
     }
-    return apiError("INTERNAL_ERROR", error.message, 500);
+    return internalError("/api/access-links/[id]/revoke", error);
   }
 
   return apiOk({ link: data });

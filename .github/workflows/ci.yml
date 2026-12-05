@@ -1,0 +1,74 @@
+# CI — roda em todo PR e em push na main.
+# - app: typecheck de todos os pacotes + build dos dois apps Next.js.
+# - migrations: sobe um Postgres limpo (Docker) e aplica todas as migrações,
+#   garantindo que a sequência inteira em supabase/migrations funciona.
+# A prévia das migrações em produção fica em supabase-dry-run.yml (precisa
+# dos secrets do environment "Secret").
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  SUPABASE_CLI_VERSION: 3.5.0
+
+jobs:
+  app:
+    name: Typecheck + build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Lê a versão do pnpm do campo packageManager do package.json raiz.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22 # pnpm 11 exige Node >= 22.13
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm typecheck
+
+      # Valores falsos só para o build compilar — nenhum segredo real no CI.
+      - name: Build app
+        run: pnpm build:app
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: placeholder
+          SUPABASE_SECRET_KEY: placeholder
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+          NEXT_PUBLIC_MARKETING_URL: http://localhost:3001
+
+      - name: Build marketing
+        run: pnpm build:marketing
+        env:
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+          NEXT_PUBLIC_MARKETING_URL: http://localhost:3001
+
+  migrations:
+    name: Migrações aplicam num banco limpo
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+
+      - name: Aplicar migrações no Postgres local
+        run: supabase db start
+        env:
+          # config.jsonc referencia essas variáveis; no CI só precisam existir.
+          SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: placeholder
+          SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: placeholder

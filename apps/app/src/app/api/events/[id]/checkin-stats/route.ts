@@ -1,5 +1,5 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { apiError, apiOk } from "@/lib/api-response";
+import { apiError, apiOk, internalError } from "@/lib/api-response";
 
 export async function GET(
   _request: Request,
@@ -29,10 +29,10 @@ export async function GET(
     ]);
 
   if (confirmedError) {
-    return apiError("INTERNAL_ERROR", confirmedError.message, 500);
+    return internalError("/api/events/[id]/checkin-stats", confirmedError);
   }
   if (checkedInError) {
-    return apiError("INTERNAL_ERROR", checkedInError.message, 500);
+    return internalError("/api/events/[id]/checkin-stats", checkedInError);
   }
 
   return apiOk({ confirmed: confirmed ?? 0, checkedIn: checkedIn ?? 0 });

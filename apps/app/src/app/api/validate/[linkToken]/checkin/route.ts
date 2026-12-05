@@ -1,5 +1,5 @@
 import { createSupabaseServiceClient } from "@rsvp/db";
-import { apiError, apiOk } from "@/lib/api-response";
+import { apiError, apiOk, internalError } from "@/lib/api-response";
 import { checkinSchema } from "@/lib/validation";
 
 export async function POST(
@@ -28,7 +28,7 @@ export async function POST(
   });
 
   if (error) {
-    return apiError("INTERNAL_ERROR", error.message, 500);
+    return internalError("/api/validate/[linkToken]/checkin", error);
   }
 
   return apiOk(data);

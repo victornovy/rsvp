@@ -1,5 +1,5 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { apiError } from "@/lib/api-response";
+import { apiError, internalError } from "@/lib/api-response";
 import { fetchGuestRows } from "@/lib/guest-rows";
 import { toCsv, slugify } from "@/lib/csv";
 import { GUEST_RESPONSE_LABEL, CREDENTIAL_STATUS_LABEL } from "@/components/ui/StatusBadge";
@@ -43,7 +43,7 @@ export async function GET(
     .maybeSingle();
 
   if (eventError) {
-    return apiError("INTERNAL_ERROR", eventError.message, 500);
+    return internalError("/api/events/[id]/export", eventError);
   }
   if (!event) {
     return apiError("NOT_FOUND", "Evento não encontrado.", 404);
@@ -53,7 +53,7 @@ export async function GET(
   try {
     guests = await fetchGuestRows(supabase, event.id);
   } catch (err) {
-    return apiError("INTERNAL_ERROR", err instanceof Error ? err.message : "Erro inesperado.", 500);
+    return internalError("/api/events/[id]/export", err);
   }
 
   const rows = guests.map((guest) => ({

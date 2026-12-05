@@ -81,13 +81,13 @@ export async function POST(request: Request) {
         secret,
       });
     } catch (err) {
-      console.error("Assinatura do webhook do Mercado Pago inválida:", err);
+      console.error("Assinatura do webhook do Mercado Pago inválida:", err instanceof Error ? err.message : "erro desconhecido");
       return NextResponse.json({ error: "invalid signature" }, { status: 401 });
     }
   }
 
   const payment = await fetchMercadoPagoPayment(String(dataId)).catch((err) => {
-    console.error("Falha ao consultar pagamento no Mercado Pago:", err);
+    console.error("Falha ao consultar pagamento no Mercado Pago:", err instanceof Error ? err.message : "erro desconhecido");
     return null;
   });
 
