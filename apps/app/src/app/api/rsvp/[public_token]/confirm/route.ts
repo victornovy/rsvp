@@ -1,5 +1,5 @@
 import { createSupabaseServiceClient, generateToken } from "@rsvp/db";
-import { apiError, apiOk, internalError } from "@/lib/api-response";
+import { apiError, apiOk, dbWriteError, internalError } from "@/lib/api-response";
 import { rsvpConfirmSchema } from "@/lib/validation";
 import { ensureCredential } from "@/lib/credentials";
 import { getEffectiveMaxPeople } from "@/lib/addons";
@@ -37,6 +37,10 @@ export async function POST(
     );
   }
 
+  // Pré-checagem para responder rápido com LIMIT_REACHED. A garantia de
+  // verdade é o trigger guests_enforce_capacity: ele trava a linha do evento
+  // e reconta, então duas confirmações simultâneas na última vaga não passam
+  // as duas.
   const { count: confirmedCount, error: countError } = await supabase
     .from("guests")
     .select("id", { count: "exact", head: true })
@@ -48,7 +52,12 @@ export async function POST(
   }
 
   const partySize = 1 + parsed.data.companions.length;
-  const effectiveMaxPeople = await getEffectiveMaxPeople(supabase, event.id, event.max_people);
+  let effectiveMaxPeople: number;
+  try {
+    effectiveMaxPeople = await getEffectiveMaxPeople(supabase, event.id, event.max_people);
+  } catch (err) {
+    return internalError("/api/rsvp/[public_token]/confirm", err);
+  }
 
   if ((confirmedCount ?? 0) + partySize > effectiveMaxPeople) {
     return apiError(
@@ -58,46 +67,47 @@ export async function POST(
     );
   }
 
-  const mainGuestToken = generateToken();
-  const { data: mainGuest, error: mainGuestError } = await supabase
+  // Titular e acompanhantes num único insert: ou o grupo inteiro cabe, ou
+  // nada é gravado. O id do titular é gerado aqui para os acompanhantes
+  // poderem referenciá-lo no mesmo comando (a FK é checada no fim dele).
+  const mainGuestId = crypto.randomUUID();
+  const { data: partyRows, error: insertError } = await supabase
     .from("guests")
-    .insert({
-      event_id: event.id,
-      name: parsed.data.name,
-      contact: parsed.data.contact ?? null,
-      response: "yes",
-      guest_token: mainGuestToken,
-    })
-    .select()
-    .single();
+    .insert([
+      {
+        id: mainGuestId,
+        event_id: event.id,
+        name: parsed.data.name,
+        contact: parsed.data.contact ?? null,
+        response: "yes" as const,
+        guest_token: generateToken(),
+      },
+      ...parsed.data.companions.map((companion) => ({
+        // Toda linha leva id explícito: num insert em lote o supabase-js
+        // manda NULL para chaves ausentes em alguma linha.
+        id: crypto.randomUUID(),
+        event_id: event.id,
+        main_guest_id: mainGuestId,
+        name: companion.name,
+        contact: null,
+        response: "yes" as const,
+        guest_token: generateToken(),
+      })),
+    ])
+    .select();
 
-  if (mainGuestError) {
-    return internalError("/api/rsvp/[public_token]/confirm", mainGuestError);
+  if (insertError) {
+    return dbWriteError("/api/rsvp/[public_token]/confirm", insertError);
   }
 
-  let companions: unknown[] = [];
-  if (parsed.data.companions.length > 0) {
-    const { data: companionRows, error: companionsError } = await supabase
-      .from("guests")
-      .insert(
-        parsed.data.companions.map((companion) => ({
-          event_id: event.id,
-          main_guest_id: mainGuest.id,
-          name: companion.name,
-          response: "yes" as const,
-          guest_token: generateToken(),
-        })),
-      )
-      .select();
-
-    if (companionsError) {
-      return internalError("/api/rsvp/[public_token]/confirm", companionsError);
-    }
-    companions = companionRows;
+  const mainGuest = partyRows.find((row) => row.id === mainGuestId);
+  if (!mainGuest) {
+    return internalError("/api/rsvp/[public_token]/confirm", "titular ausente no retorno do insert");
   }
+  const companions = partyRows.filter((row) => row.id !== mainGuestId);
 
   if (event.anti_penetra) {
-    const partyGuestIds = [mainGuest.id, ...companions.map((c) => (c as { id: string }).id)];
+    const partyGuestIds = partyRows.map((row) => row.id);
 
     // A credencial é um bônus sobre a confirmação já registrada — se a
     // emissão falhar, não desfazemos o RSVP. A credencial pode ser gerada

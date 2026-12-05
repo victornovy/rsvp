@@ -5,7 +5,7 @@ import { RsvpForm } from "@/components/RsvpForm";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { CalendarIcon, PinIcon } from "@/components/icons";
 import { AdSlot } from "@/components/AdSlot";
-import { hasActiveAddon } from "@/lib/addons";
+import { getEffectiveMaxPeople, hasActiveAddon } from "@/lib/addons";
 
 // Página pública, mas com token de acesso — nunca deve ser indexada, mesmo
 // já havendo noindex global no layout raiz (defesa em profundidade).
@@ -45,7 +45,8 @@ export default async function PublicEventPage({
     .eq("event_id", event.id)
     .eq("response", "yes");
 
-  const spotsRemaining = Math.max(event.max_people - (confirmedCount ?? 0), 0);
+  const effectiveMaxPeople = await getEffectiveMaxPeople(supabase, event.id, event.max_people);
+  const spotsRemaining = Math.max(effectiveMaxPeople - (confirmedCount ?? 0), 0);
   const marketingUrl = process.env.NEXT_PUBLIC_MARKETING_URL ?? "#";
   const adsRemoved = await hasActiveAddon(supabase, event.id, "remove_ads");
 

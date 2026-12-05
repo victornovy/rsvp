@@ -42,8 +42,8 @@ organizadores.
 - **Toda resposta de erro de Route Handler passa por `apiError()`**
   (`src/lib/api-response.ts`) — não retorne `NextResponse.json({ message })`
   solto, para manter o formato `{ error: { code, message } }` e os códigos
-  (`UNAUTHORIZED`, `NOT_FOUND`, `VALIDATION_ERROR`, `LIMIT_REACHED`,
-  `EVENT_CANCELLED`, `INTERNAL_ERROR`) consistentes com o que o frontend
+  (`UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION_ERROR`,
+  `LIMIT_REACHED`, `PLAN_LIMIT`, `EVENT_CANCELLED`, `INTERNAL_ERROR`) consistentes com o que o frontend
   espera.
 - **`middleware.ts` é a única linha de proteção de rota por path.** Se
   adicionar uma nova área autenticada, inclua o prefixo em
@@ -59,11 +59,15 @@ organizadores.
   (`RsvpForm.tsx`). Ele só permite alterar a própria resposta de RSVP de
   quem o recebeu — não é um token de sessão e não deve virar um. Não crie
   novos usos desse padrão para dados sensíveis do organizador.
-- **Lotação (`max_people`) é validada no servidor**, nunca confie em uma
-  checagem só no client — o form pode ser contornado com uma chamada direta
-  à API. Qualquer novo fluxo que crie `guests` precisa repetir a checagem de
-  `LIMIT_REACHED` que já existe em `confirm/route.ts` e
-  `response/[guestToken]/route.ts`.
+- **Lotação (`max_people`) é validada no servidor e no banco**, nunca
+  confie em uma checagem só no client — o form pode ser contornado com uma
+  chamada direta à API. O limite que vale é `getEffectiveMaxPeople`
+  (`src/lib/addons.ts`): o menor entre `max_people` e o teto contratado
+  (`getPeopleCap`). Criar/editar evento acima do teto responde `PLAN_LIMIT`
+  (402). Qualquer novo fluxo que crie `guests` deve repetir a pré-checagem
+  de `LIMIT_REACHED` e passar o erro do insert por `dbWriteError()`, que
+  traduz o trigger `guests_enforce_capacity` (a garantia real) — e gravar
+  um grupo num único insert, para ele entrar inteiro ou não entrar.
 - **Datas do formulário (`datetime-local`) são convertidas para ISO/UTC**
   antes de enviar à API — ao mexer em `EventForm.tsx`, preserve essa
   conversão para não gravar horário errado no fuso do servidor.

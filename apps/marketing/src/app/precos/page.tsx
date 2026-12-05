@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { CtaButton } from "@/components/CtaButton";
 import { buildMetadata } from "@/lib/seo";
 import { APP_URL } from "@/lib/site";
-import { SCALE_TIERS, FLAT_ADDON_PRICES, formatBRL } from "@rsvp/pricing";
+import { SCALE_TIERS, FLAT_ADDON_PRICES, FREE_PEOPLE_LIMIT, formatBRL } from "@rsvp/pricing";
 
 export const metadata: Metadata = buildMetadata({
   title: "Preços",
   description:
-    "Grátis até 25 convidados, com anti-penetra incluso. Add-ons por evento — sem assinatura — para mais gente, sem anúncios, domínio próprio ou convite por WhatsApp.",
+    `Grátis até ${FREE_PEOPLE_LIMIT} convidados, com anti-penetra incluso. Add-ons por evento — sem assinatura — para mais gente, sem anúncios, domínio próprio ou convite por WhatsApp.`,
   path: "/precos",
   ogEyebrow: "Preços",
 });
@@ -52,7 +52,7 @@ export default function PricingPage() {
           <p className="font-mono text-xs uppercase tracking-widest text-guava">Free</p>
           <p className="mt-2 font-display text-3xl text-ink">R$ 0</p>
           <ul className="mt-5 space-y-2.5 text-sm text-ink-muted">
-            <li>✓ Até 25 convidados por evento</li>
+            <li>✓ Até {FREE_PEOPLE_LIMIT} convidados por evento</li>
             <li>✓ Anti-penetra incluso (QR + validação na porta)</li>
             <li>✓ Painel com busca, filtros e exportação em CSV</li>
             <li>· Exibe anúncios na página pública do evento</li>

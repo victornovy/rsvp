@@ -11,6 +11,7 @@ import type { EventAddon, Payment } from "@rsvp/db";
 interface Billing {
   baseMaxPeople: number;
   effectiveMaxPeople: number;
+  peopleCap: number;
   isPaid: boolean;
   adsRemoved: boolean;
   customDomain: boolean;
@@ -127,7 +128,10 @@ export function PlanPanel({ eventId }: { eventId: string }) {
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div className="rounded-2xl bg-paper p-3.5 text-center">
             <p className="font-mono text-lg font-semibold text-ink">{billing.effectiveMaxPeople}</p>
-            <p className="text-[11px] text-ink-muted">Máximo de pessoas</p>
+            <p className="text-[11px] text-ink-muted">
+              Máximo de pessoas
+              {billing.peopleCap > billing.effectiveMaxPeople && ` (plano: ${billing.peopleCap})`}
+            </p>
           </div>
           <div className="rounded-2xl bg-paper p-3.5 text-center">
             <p className="font-mono text-lg font-semibold text-ink">
@@ -164,7 +168,7 @@ export function PlanPanel({ eventId }: { eventId: string }) {
                     type="button"
                     onClick={() => checkout("scale", tier.peopleLimit)}
                     disabled={
-                      checkingOut !== null || billing.effectiveMaxPeople >= tier.peopleLimit
+                      checkingOut !== null || billing.peopleCap >= tier.peopleLimit
                     }
                     className="rounded-2xl border border-line bg-card p-3 text-center transition hover:border-guava disabled:opacity-40"
                   >

@@ -138,13 +138,20 @@ depois de qualquer bump.
     "resolvido". Antes de abrir esses endpoints para tráfego real em
     produção, considere adicionar throttling (ex.: por IP/token) e captcha
     se houver abuso.
-11. **Condição de corrida na checagem de lotação:** o `LIMIT_REACHED` faz
-    "ler contagem, depois inserir" sem lock/transação — duas confirmações
-    simultâneas no último lugar podem, em teoria, ambas passar. O check-in
-    na porta **não** tem esse problema (é um único `update ... where
-    status = 'active' returning *` em `checkin_credential`). Se for
-    endurecer a lotação, use uma função Postgres com `select ... for update`
-    ou uma constraint/trigger no banco, não apenas checagem na aplicação.
+11. **Limite do plano e lotação são garantidos no banco** (migração
+    `20261206000000_enforce_people_limit.sql`). O trigger
+    `events_enforce_plan_limits` impede `anon`/`authenticated` de subir
+    `max_people` acima do teto contratado (`FREE_PEOPLE_LIMIT` = 25 em
+    `packages/pricing`, ou o maior `people_limit` de um `scale` ativo) e de
+    mudar `is_paid`. O trigger `guests_enforce_capacity` trava a linha do
+    evento (`for update`) e recusa qualquer confirmação além da lotação
+    efetiva (menor entre `max_people` e o teto), inclusive vinda da
+    service role — isso fecha a corrida do "ler contagem, depois inserir".
+    As checagens nas rotas continuam como pré-validação com mensagem clara;
+    erros dos triggers (SQLSTATE `RS402`/`RS403`/`RS409`) são traduzidos por
+    `dbWriteError()` em `apps/app/src/lib/api-response.ts`. Nunca leia
+    `events.max_people` sozinho como limite — use `getEffectiveMaxPeople`.
+    O 25 está duplicado no SQL: mude os dois juntos.
 12. **Pagamento: nunca confie no payload do webhook.** Add-ons só são
     ativados em `POST /api/webhooks/mercadopago`, que valida `x-signature`
     (quando `MERCADOPAGO_WEBHOOK_SECRET` existe) e **sempre** rebusca o

@@ -1,7 +1,8 @@
 import { generateToken } from "@rsvp/db";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { apiError, apiOk, internalError } from "@/lib/api-response";
+import { apiError, apiOk, dbWriteError, planLimitError } from "@/lib/api-response";
 import { eventCreateSchema } from "@/lib/validation";
+import { FREE_PEOPLE_LIMIT } from "@/lib/pricing";
 
 export async function POST(request: Request) {
   const supabase = getSupabaseServerClient();
@@ -24,6 +25,12 @@ export async function POST(request: Request) {
     );
   }
 
+  // Evento novo ainda não tem add-on: o teto é o do plano grátis. O trigger
+  // events_enforce_plan_limits repete esta regra no banco.
+  if (parsed.data.max_people > FREE_PEOPLE_LIMIT) {
+    return planLimitError(FREE_PEOPLE_LIMIT);
+  }
+
   const { data, error } = await supabase
     .from("events")
     .insert({
@@ -41,7 +48,7 @@ export async function POST(request: Request) {
     .single();
 
   if (error) {
-    return internalError("/api/events", error);
+    return dbWriteError("/api/events", error);
   }
 
   return apiOk({ event: data }, { status: 201 });
