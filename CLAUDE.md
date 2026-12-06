@@ -1,6 +1,9 @@
 # RSVP — CLAUDE.md (raiz do monorepo)
 
-SaaS de confirmação de presença para eventos. O MVP (Fases 1–5) está
+SaaS de confirmação de presença para eventos — marca **Confirma Presença**
+(`confirmapresenca.com.br`). Texto exibido usa `@rsvp/brand`, nunca o nome
+escrito à mão; os identificadores internos (`@rsvp/*`, `/api/rsvp/*`,
+tabelas) continuam `rsvp` de propósito. O MVP (Fases 1–5) está
 entregue — ver `README.md` para o detalhe de cada fase e o setup:
 
 1. **Fundação + RSVP básico** — login Google, CRUD de eventos, link público
@@ -28,10 +31,11 @@ CI); app e marketing ainda não têm.
 ## Arquitetura
 
 ```
-/apps/app         → app.dominio.com  (produto, autenticado, noindex)
-/apps/marketing   → dominio.com       (landing, preços, blog — indexável)
+/apps/app         → app.confirmapresenca.com.br  (produto, autenticado, noindex)
+/apps/marketing   → confirmapresenca.com.br       (landing, preços, blog — indexável)
 /packages/db      → client Supabase (browser/server/service) + tipos gerados
 /packages/pricing → catálogo de preços dos add-ons (fonte única p/ app e marketing)
+/packages/brand   → marca "Confirma Presença": nome, domínio, contato, ícone (fonte única)
 /supabase/migrations → schema SQL, RLS, triggers, storage bucket
 ```
 

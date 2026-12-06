@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { BRAND_NAME } from "@rsvp/brand";
 import { fraunces, jakarta, plexMono } from "./fonts";
 import { ToastProvider } from "@/components/ui/Toast";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "rsvp.",
+  title: BRAND_NAME,
   description: "Confirmação de presença para eventos",
   robots: {
     index: false,

@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { GoogleLoginButton } from "@/components/GoogleLoginButton";
+import { Logo } from "@/components/Logo";
+import { BRAND_TAGLINE } from "@rsvp/brand";
 
 export default async function LoginPage() {
   const user = await getCurrentUser();
@@ -21,8 +23,10 @@ export default async function LoginPage() {
 
       <div className="relative w-full max-w-sm animate-fade-up">
         <div className="mb-8 text-center">
-          <p className="font-display text-4xl italic text-white">rsvp.</p>
-          <p className="mt-2 text-sm text-white/70">Sua lista de convidados, sem penetra.</p>
+          <div className="flex justify-center text-3xl">
+            <Logo inverted />
+          </div>
+          <p className="mt-2 text-sm text-white/70">{BRAND_TAGLINE}</p>
         </div>
 
         <div className="rounded-card bg-card px-8 pb-8 pt-10 text-center shadow-card">

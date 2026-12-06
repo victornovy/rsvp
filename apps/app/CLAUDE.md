@@ -1,6 +1,6 @@
 # apps/app — CLAUDE.md
 
-Produto autenticado (`app.dominio.com`). Leia também o `CLAUDE.md` da raiz —
+Produto autenticado (`app.confirmapresenca.com.br`). Leia também o `CLAUDE.md` da raiz —
 as regras de segurança de lá se aplicam integralmente aqui.
 
 ## O que existe nesta fase

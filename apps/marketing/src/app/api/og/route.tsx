@@ -1,10 +1,11 @@
 import { ImageResponse } from "next/og";
+import { BRAND_COLORS, BRAND_MARK, BRAND_NAME } from "@rsvp/brand";
 
 export const runtime = "edge";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const title = searchParams.get("title") ?? "rsvp.";
+  const title = searchParams.get("title") ?? BRAND_NAME;
   const eyebrow = searchParams.get("eyebrow");
 
   return new ImageResponse(
@@ -28,10 +29,36 @@ export async function GET(request: Request) {
             fontSize: 28,
             color: "rgba(255,255,255,0.6)",
             fontStyle: "italic",
+            alignItems: "center",
+            gap: 14,
             marginBottom: 28,
           }}
         >
-          rsvp.
+          <svg viewBox={BRAND_MARK.viewBox} width={44} height={44}>
+            <rect
+              x={BRAND_MARK.tile.x}
+              y={BRAND_MARK.tile.y}
+              width={BRAND_MARK.tile.size}
+              height={BRAND_MARK.tile.size}
+              rx={BRAND_MARK.tile.radius}
+              fill="rgba(255,255,255,0.12)"
+            />
+            <path
+              d={BRAND_MARK.check}
+              fill="none"
+              stroke="#FFFFFF"
+              strokeWidth={BRAND_MARK.checkWidth}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <circle
+              cx={BRAND_MARK.dot.cx}
+              cy={BRAND_MARK.dot.cy}
+              r={BRAND_MARK.dot.r}
+              fill={BRAND_COLORS.guava}
+            />
+          </svg>
+          {BRAND_NAME}
         </div>
         {eyebrow && (
           <div

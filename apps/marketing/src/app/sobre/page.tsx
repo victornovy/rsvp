@@ -4,7 +4,7 @@ import { buildMetadata } from "@/lib/seo";
 export const metadata: Metadata = buildMetadata({
   title: "Sobre",
   description:
-    "Por que o rsvp. existe: confirmação de presença que já nasce pensando em quem fica na porta, não só em quem confirma.",
+    "Por que o Confirma Presença existe: uma lista de convidados que já nasce pensando em quem fica na porta, não só em quem confirma.",
   path: "/sobre",
   ogEyebrow: "Sobre",
 });
@@ -24,8 +24,9 @@ export default function AboutPage() {
           de alguém na porta — fácil de furar, fácil de perder, difícil de conferir rápido.
         </p>
         <p>
-          O rsvp. nasceu para resolver a parte que geralmente fica de fora: cada confirmação
-          vira um QR individual, e quem está na porta valida com o celular em segundos. Sem
+          O Confirma Presença nasceu para resolver a parte que geralmente fica de fora: cada
+          confirmação vira um QR individual, e quem está na porta valida com o celular em
+          segundos. Sem
           planilha, sem papel, sem depender de reconhecer rosto.
         </p>
         <p>
