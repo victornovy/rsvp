@@ -15,6 +15,8 @@ export const CONTACT_EMAIL = `contato@${BRAND_DOMAIN}`;
 export const BRAND_COLORS = {
   plum: "#3F1832",
   guava: "#E2551F",
+  /** Goiaba clara para texto/detalhes sobre ameixa (6,5:1; o `guava` dá 4,0:1). */
+  guavaOnDark: "#FF8A4C",
   paper: "#EEF0EE",
 } as const;
 

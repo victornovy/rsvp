@@ -22,6 +22,9 @@ const config: Config = {
           DEFAULT: "#E2551F",
           dark: "#B8410F",
           light: "#FBE4D8",
+          // Para texto/detalhes sobre fundo ameixa: o DEFAULT dá só 4,0:1
+          // ali (3,1:1 nas manchas mais claras); este dá 6,5:1 / 5,0:1.
+          bright: "#FF8A4C",
         },
       },
       fontFamily: {

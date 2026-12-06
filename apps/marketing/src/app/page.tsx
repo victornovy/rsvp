@@ -87,7 +87,7 @@ export default function LandingPage() {
         />
 
         <div className="relative mx-auto max-w-2xl text-center">
-          <p className="font-mono text-xs uppercase tracking-widest text-guava">
+          <p className="font-mono text-xs font-medium uppercase tracking-widest text-guava-bright">
             Confirmação de presença + controle de acesso
           </p>
           <h1 className="mt-4 font-display text-4xl leading-tight text-white sm:text-5xl">
