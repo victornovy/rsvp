@@ -6,6 +6,8 @@
 #      (event_people_cap / enforce_event_plan_limits).
 #   2. Duas confirmações simultâneas na última vaga: a segunda espera a
 #      primeira (trava da linha do evento) e é recusada com RS409.
+#   3. As listas do funil em apps/app/src/lib/funnel.ts (placements e etapas)
+#      cabem nos `check` de public.funnel_events.
 #
 # Precisa do banco local no ar (`supabase db start`). Grava fixtures de
 # verdade (commit) e apaga tudo no fim.
@@ -90,3 +92,16 @@ grep -q "event capacity reached" <<<"$session_b" \
 confirmed="$(psql_q -c "select count(*) from public.guests where event_id = '$EVENT_ID' and response = 'yes'")"
 [ "$confirmed" = "1" ] || fail "esperava 1 confirmado, há $confirmed"
 echo "ok 2 - confirmações simultâneas na última vaga: só uma entra (B esperou ${waited_ms}ms)"
+
+# 3) listas do funil iguais no TypeScript e no SQL ---------------------------
+
+funnel_ts="$ROOT/apps/app/src/lib/funnel.ts"
+checks="$(psql_q -c "select string_agg(pg_get_constraintdef(oid), ' ') from pg_constraint where conrelid = 'public.funnel_events'::regclass and contype = 'c'")"
+for list in FUNNEL_PLACEMENTS CLIENT_FUNNEL_STEPS; do
+  values="$(sed -n "/export const $list = \[/,/\]/p" "$funnel_ts" | grep -oE '"[^"]+"' | tr -d '"')"
+  [ -n "$values" ] || fail "$list não encontrada em $funnel_ts"
+  for v in $values; do
+    grep -q "'$v'" <<<"$checks" || fail "$list: '$v' não é aceito por public.funnel_events"
+  done
+done
+echo "ok 3 - placements e etapas do funil aceitos pelo banco"

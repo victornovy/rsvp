@@ -7,7 +7,7 @@ import { SCALE_TIERS, FLAT_ADDON_PRICES, FREE_PEOPLE_LIMIT, formatBRL } from "@r
 export const metadata: Metadata = buildMetadata({
   title: "Preços",
   description:
-    `Grátis até ${FREE_PEOPLE_LIMIT} convidados, com anti-penetra incluso. Add-ons por evento — sem assinatura — para mais gente, sem anúncios, domínio próprio ou convite por WhatsApp.`,
+    `Grátis até ${FREE_PEOPLE_LIMIT} convidados, com anti-penetra incluso. Add-ons por evento — sem assinatura — para mais gente, sem anúncios ou com convite por WhatsApp.`,
   path: "/precos",
   ogEyebrow: "Preços",
 });
@@ -18,12 +18,6 @@ const ADDONS = [
     title: FLAT_ADDON_PRICES.remove_ads.label,
     price: formatBRL(FLAT_ADDON_PRICES.remove_ads.amountCents),
     body: "Tira os anúncios da página pública do evento.",
-  },
-  {
-    key: "custom_domain",
-    title: FLAT_ADDON_PRICES.custom_domain.label,
-    price: formatBRL(FLAT_ADDON_PRICES.custom_domain.amountCents),
-    body: "Compre o registro do add-on — a configuração de DNS é feita com o suporte depois da compra.",
   },
   {
     key: "whatsapp",
@@ -85,7 +79,7 @@ export default function PricingPage() {
         </div>
       </div>
 
-      <div className="mt-6 grid gap-5 sm:grid-cols-3">
+      <div className="mt-6 grid gap-5 sm:grid-cols-2">
         {ADDONS.map((addon) => (
           <div key={addon.key} className="rounded-2xl border border-line bg-card p-5">
             <div className="flex items-baseline justify-between">

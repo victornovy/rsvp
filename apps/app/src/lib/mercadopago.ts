@@ -1,4 +1,5 @@
 import { MercadoPagoConfig, Preference, Payment } from "mercadopago";
+import { isMercadoPagoCheckoutUrl } from "@/lib/checkout-url";
 
 function getConfig() {
   const accessToken = process.env.MERCADOPAGO_ACCESS_TOKEN;
@@ -11,16 +12,28 @@ function getConfig() {
 export interface CreateCheckoutPreferenceInput {
   title: string;
   amountCents: number;
-  eventId: string;
+  /** Id da linha de intenção em `payments` — vira o `external_reference`. */
+  checkoutId: string;
   addon: string;
-  peopleLimit: number | null;
   returnUrl: string;
   notificationUrl: string;
 }
 
-/** Creates a Checkout Pro preference and returns its hosted payment URL. */
+/**
+ * Cria uma preferência do Checkout Pro e devolve a URL de pagamento.
+ *
+ * O `external_reference` é só o id da intenção em `payments`: evento,
+ * add-on, pacote e valor são lidos de lá pelo webhook, nunca do que volta
+ * do Mercado Pago.
+ */
 export async function createCheckoutPreference(input: CreateCheckoutPreferenceInput) {
   const preference = new Preference(getConfig());
+
+  // source_news=webhooks: só notificações no formato "webhooks", que são as
+  // assinadas com x-signature (o formato antigo, IPN, não tem assinatura e
+  // seria recusado pelo nosso endpoint).
+  const notificationUrl = new URL(input.notificationUrl);
+  notificationUrl.searchParams.set("source_news", "webhooks");
 
   const result = await preference.create({
     body: {
@@ -33,9 +46,8 @@ export async function createCheckoutPreference(input: CreateCheckoutPreferenceIn
           unit_price: input.amountCents / 100,
         },
       ],
-      external_reference: `${input.eventId}:${input.addon}`,
-      metadata: { people_limit: input.peopleLimit },
-      notification_url: input.notificationUrl,
+      external_reference: input.checkoutId,
+      notification_url: notificationUrl.toString(),
       back_urls: {
         success: input.returnUrl,
         pending: input.returnUrl,
@@ -45,8 +57,8 @@ export async function createCheckoutPreference(input: CreateCheckoutPreferenceIn
     },
   });
 
-  if (!result.init_point) {
-    throw new Error("Mercado Pago não retornou um link de pagamento.");
+  if (!result.init_point || !isMercadoPagoCheckoutUrl(result.init_point)) {
+    throw new Error("Mercado Pago não retornou um link de pagamento válido.");
   }
 
   return { initPoint: result.init_point, preferenceId: result.id ?? null };

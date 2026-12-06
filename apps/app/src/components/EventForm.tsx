@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import type { Event } from "@rsvp/db";
@@ -8,7 +8,11 @@ import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/Switch";
 import { ImagePlusIcon, XIcon } from "@/components/icons";
 import { useToast } from "@/components/ui/Toast";
-import { FREE_PEOPLE_LIMIT } from "@/lib/pricing";
+import { FREE_PEOPLE_LIMIT, SCALE_TIERS, formatBRL } from "@/lib/pricing";
+import { ScaleUpsellCard, recommendedTier } from "@/components/upsell/ScaleUpsellCard";
+import { CheckoutReviewSheet } from "@/components/upsell/CheckoutReviewSheet";
+import { startCheckout } from "@/lib/checkout-client";
+import { trackFunnel, trackShownOnce } from "@/lib/funnel";
 
 interface EventFormProps {
   mode: "create" | "edit";
@@ -61,11 +65,37 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
   // Um evento que já está acima do teto (ex.: add-on cancelado) pode manter
   // o valor atual, só não pode subir mais.
   const maxPeopleCeiling = Math.max(peopleCap, event?.max_people ?? 0);
+  // O campo aceita valores acima do teto: em vez de travar em silêncio,
+  // mostramos a oferta de mais vagas (o servidor e o banco nunca gravam
+  // acima do teto; quem sobe o limite é o webhook do pagamento).
   const [maxPeople, setMaxPeople] = useState(
     Math.min(event?.max_people ?? FREE_PEOPLE_LIMIT, maxPeopleCeiling),
   );
   const clampPeople = (n: number) =>
-    Math.min(maxPeopleCeiling, Math.max(1, Number.isFinite(n) ? Math.trunc(n) : 1));
+    Math.min(100000, Math.max(1, Number.isFinite(n) ? Math.trunc(n) : 1));
+  const overCap = maxPeople > maxPeopleCeiling;
+  // Funil: no formulário de criação o evento ainda não existe (event_id nulo).
+  const funnelEventId = event?.id ?? null;
+
+  useEffect(() => {
+    if (overCap) trackShownOnce({ eventId: funnelEventId, addon: "scale", placement: "event_form" });
+  }, [overCap, funnelEventId]);
+
+  function trackFormStep(step: "clicked" | "dismissed") {
+    trackFunnel({ eventId: funnelEventId, addon: "scale", step, placement: "event_form" });
+  }
+  const [pickedTier, setPickedTier] = useState<number | null>(null);
+  const recommended = overCap ? recommendedTier(peopleCap, maxPeople) : null;
+  // Pacote escolhido, se ainda serve para o número pedido; senão o recomendado.
+  const selectedTier =
+    pickedTier !== null &&
+    pickedTier > peopleCap &&
+    (pickedTier >= maxPeople || pickedTier === recommended?.peopleLimit)
+      ? SCALE_TIERS.find((tier) => tier.peopleLimit === pickedTier) ?? recommended
+      : recommended;
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [checkingOut, setCheckingOut] = useState(false);
+  const keepFreeRef = useRef(false);
   const [antiPenetra, setAntiPenetra] = useState(event?.anti_penetra ?? false);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(event?.image_url ?? null);
@@ -111,11 +141,9 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
     return data.publicUrl;
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  /** Salva o evento e devolve o registro salvo (ou null, já com o erro na tela). */
+  async function saveEvent(maxPeopleToSave: number): Promise<Event | null> {
     setError(null);
-    setSubmitting(true);
-
     try {
       const imageUrl = await uploadImage();
 
@@ -125,7 +153,7 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
         location: location || null,
         description: description || null,
         image_url: imageUrl,
-        max_people: maxPeople,
+        max_people: maxPeopleToSave,
         anti_penetra: antiPenetra,
       };
 
@@ -144,25 +172,76 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
         const message = json.error?.message ?? "Não foi possível salvar o evento.";
         setError(message);
         toast.error(message);
-        return;
+        return null;
       }
 
       if (json.warning) {
         toast.info(json.warning.message);
-      } else {
-        toast.success(mode === "create" ? "Evento criado." : "Alterações salvas.");
       }
-
-      const savedEvent = json.event;
-      router.push(`/events/${savedEvent.id}`);
-      router.refresh();
+      return json.event as Event;
     } catch (err) {
       const message = err instanceof Error ? err.message : "Erro inesperado.";
       setError(message);
       toast.error(message);
-    } finally {
-      setSubmitting(false);
+      return null;
     }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+
+    const keepFree = keepFreeRef.current;
+    keepFreeRef.current = false;
+
+    // Pediu mais do que o plano permite: revisão do pagamento antes de tudo.
+    if (overCap && !keepFree && selectedTier) {
+      trackFormStep("clicked");
+      setReviewOpen(true);
+      return;
+    }
+
+    setSubmitting(true);
+    const saved = await saveEvent(overCap ? maxPeopleCeiling : maxPeople);
+    setSubmitting(false);
+    if (!saved) return;
+
+    if (overCap) setMaxPeople(maxPeopleCeiling);
+    toast.success(mode === "create" ? "Evento criado." : "Alterações salvas.");
+    router.push(`/events/${saved.id}`);
+    router.refresh();
+  }
+
+  /** "Criar com N vagas grátis": salva no teto atual, sem pagamento. */
+  function submitKeepingFree(form: HTMLFormElement | null) {
+    keepFreeRef.current = true;
+    trackFormStep("dismissed");
+    form?.requestSubmit();
+  }
+
+  async function confirmCheckout() {
+    if (!selectedTier) return;
+    setCheckingOut(true);
+
+    // O evento é salvo antes (no teto atual): se o pagamento não for
+    // concluído, nada se perde.
+    const saved = await saveEvent(maxPeopleCeiling);
+    if (!saved) {
+      setCheckingOut(false);
+      setReviewOpen(false);
+      return;
+    }
+
+    const result = await startCheckout(saved.id, "scale", selectedTier.peopleLimit, "event_form");
+    if (!result.ok) {
+      setCheckingOut(false);
+      setReviewOpen(false);
+      toast.error(
+        `Evento salvo com ${maxPeopleCeiling} vagas, mas não foi possível abrir o pagamento: ${result.message} Tente de novo em "Plano do evento".`,
+      );
+      router.push(`/events/${saved.id}`);
+      router.refresh();
+    }
+    // Com sucesso, o navegador já está indo para o Mercado Pago.
   }
 
   return (
@@ -249,7 +328,11 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
       <FormSection eyebrow="Passo 3" title="Capacidade e acesso">
         <div>
           <label className={fieldLabel}>Máximo de pessoas</label>
-          <div className="mt-1.5 flex w-full items-center justify-between rounded-2xl border border-line bg-card px-2 py-1.5">
+          <div
+            className={`mt-1.5 flex w-full items-center justify-between rounded-2xl border bg-card px-2 py-1.5 ${
+              overCap ? "border-guava ring-2 ring-guava/20" : "border-line"
+            }`}
+          >
             <button
               type="button"
               onClick={() => setMaxPeople((n) => clampPeople(n - 1))}
@@ -262,26 +345,47 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
               required
               type="number"
               min={1}
-              max={maxPeopleCeiling}
+              inputMode="numeric"
+              aria-label="Máximo de pessoas"
+              aria-describedby="max-people-hint"
               value={maxPeople}
               onChange={(e) => setMaxPeople(clampPeople(Number(e.target.value)))}
-              className="w-16 border-0 bg-transparent text-center font-mono text-lg text-ink focus:outline-none"
+              className={`w-20 border-0 bg-transparent text-center font-mono text-lg [appearance:textfield] focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${overCap ? "text-guava" : "text-ink"}`}
             />
             <button
               type="button"
               onClick={() => setMaxPeople((n) => clampPeople(n + 1))}
-              disabled={maxPeople >= maxPeopleCeiling}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-lg font-semibold text-ink-muted transition hover:bg-black/[0.04] hover:text-ink disabled:opacity-30"
+              className={`flex h-9 w-9 items-center justify-center rounded-full text-lg font-semibold transition ${
+                maxPeople >= maxPeopleCeiling
+                  ? "bg-guava-light text-guava hover:bg-guava-light/70"
+                  : "text-ink-muted hover:bg-black/[0.04] hover:text-ink"
+              }`}
               aria-label="Aumentar"
             >
               +
             </button>
           </div>
-          <p className="mt-1.5 text-xs text-ink-muted">
-            {mode === "create"
-              ? `Plano grátis: até ${FREE_PEOPLE_LIMIT} pessoas. Depois de criar o evento, dá para liberar mais no painel "Plano do evento".`
-              : `O plano deste evento permite até ${peopleCap} pessoas. Para liberar mais, use o painel "Plano do evento" na página do evento.`}
-          </p>
+          {overCap ? (
+            <div className="mt-3">
+              <ScaleUpsellCard
+                cap={peopleCap}
+                desired={maxPeople}
+                selected={selectedTier?.peopleLimit ?? null}
+                onSelect={setPickedTier}
+                onDismiss={() => {
+                  trackFormStep("dismissed");
+                  setMaxPeople(maxPeopleCeiling);
+                }}
+                isFree={peopleCap <= FREE_PEOPLE_LIMIT}
+              />
+            </div>
+          ) : (
+            <p id="max-people-hint" className="mt-1.5 text-xs text-ink-muted">
+              {peopleCap <= FREE_PEOPLE_LIMIT
+                ? `Plano grátis: até ${FREE_PEOPLE_LIMIT} pessoas. Precisa de mais? É só aumentar o número.`
+                : `O pacote deste evento permite até ${peopleCap} pessoas.`}
+            </p>
+          )}
         </div>
 
         <Switch
@@ -299,11 +403,59 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
               {error}
             </p>
           )}
-          <Button type="submit" disabled={submitting} className="w-full">
-            {submitting ? "Salvando…" : mode === "create" ? "Criar evento" : "Salvar alterações"}
+          <Button type="submit" disabled={submitting || checkingOut} className="w-full">
+            {submitting
+              ? "Salvando…"
+              : overCap && selectedTier
+                ? `${mode === "create" ? "Criar evento" : "Salvar"} e liberar ${selectedTier.peopleLimit} vagas · ${formatBRL(selectedTier.amountCents)}`
+                : mode === "create"
+                  ? "Criar evento"
+                  : "Salvar alterações"}
           </Button>
+          {overCap && (
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={submitting || checkingOut}
+              className="mt-1.5 w-full"
+              onClick={(e) => submitKeepingFree(e.currentTarget.form)}
+            >
+              {mode === "create"
+                ? `Criar com ${maxPeopleCeiling} vagas ${peopleCap <= FREE_PEOPLE_LIMIT ? "grátis" : ""}`.trim()
+                : `Salvar com ${maxPeopleCeiling} vagas`}
+            </Button>
+          )}
         </div>
       </div>
+
+      {selectedTier && (
+        <CheckoutReviewSheet
+          open={reviewOpen}
+          heading={`Liberar ${selectedTier.peopleLimit} vagas`}
+          rows={[
+            { label: "Evento", value: title || "Novo evento" },
+            { label: "Vagas", value: <span className="font-mono">{maxPeopleCeiling} → {selectedTier.peopleLimit}</span> },
+            {
+              label: "Valor",
+              value: (
+                <>
+                  {formatBRL(selectedTier.amountCents)}{" "}
+                  <span className="font-normal text-ink-muted">· pagamento único</span>
+                </>
+              ),
+            },
+            { label: "Formas", value: <span className="font-normal">Pix ou cartão</span> },
+          ]}
+          note={
+            mode === "create"
+              ? `Seu evento já fica salvo com ${maxPeopleCeiling} vagas — se o pagamento não for concluído, nada muda.`
+              : `Suas alterações são salvas antes — se o pagamento não for concluído, o evento continua com ${maxPeopleCeiling} vagas.`
+          }
+          busy={checkingOut}
+          onConfirm={confirmCheckout}
+          onClose={() => setReviewOpen(false)}
+        />
+      )}
     </form>
   );
 }

@@ -5,18 +5,20 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { AppHeader } from "@/components/AppHeader";
 import { GuestList } from "@/components/GuestList";
 import { CancelEventButton } from "@/components/CancelEventButton";
-import { CopyLinkButton } from "@/components/CopyLinkButton";
+import { ShareLinkCard } from "@/components/ShareLinkCard";
 import { Button } from "@/components/ui/Button";
 import { TicketDivider } from "@/components/ui/TicketCard";
 import { StatusBadge, eventStatusTone } from "@/components/ui/StatusBadge";
-import { CalendarIcon, LinkIcon, PinIcon } from "@/components/icons";
+import { CalendarIcon, PinIcon } from "@/components/icons";
 import { ValidatorLinkPanel, type ValidatorLink } from "@/components/ValidatorLinkPanel";
 import { LiveCheckinStats } from "@/components/LiveCheckinStats";
 import { EventSummaryCards } from "@/components/EventSummaryCards";
 import { ExportCsvButton } from "@/components/ExportCsvButton";
 import { PlanPanel } from "@/components/PlanPanel";
 import { WhatsAppSection } from "@/components/WhatsAppSection";
-import { hasActiveAddon } from "@/lib/addons";
+import { getPeopleCap, hasActiveAddon } from "@/lib/addons";
+import { CapacityCard } from "@/components/upsell/CapacityCard";
+import { CheckoutReturn } from "@/components/upsell/CheckoutReturn";
 
 const STATUS_LABEL: Record<string, string> = {
   active: "Ativo",
@@ -67,6 +69,8 @@ export default async function EventDetailPage({
       .eq("response", "yes"),
   ]);
   const confirmedCount = yesCount ?? 0;
+  const peopleCap = await getPeopleCap(supabase, event.id);
+  const effectiveMax = Math.min(event.max_people, peopleCap);
 
   if (event.anti_penetra) {
     const nowIso = new Date().toISOString();
@@ -96,12 +100,28 @@ export default async function EventDetailPage({
     checkedInCount = usedCount ?? 0;
   }
 
-  const whatsappActive = await hasActiveAddon(supabase, event.id, "whatsapp");
+  const [whatsappActive, adsRemoved, { data: dismissals }] = await Promise.all([
+    hasActiveAddon(supabase, event.id, "whatsapp"),
+    hasActiveAddon(supabase, event.id, "remove_ads"),
+    // Ofertas a que o organizador já respondeu "Agora não" (RLS: só as dele).
+    supabase
+      .from("funnel_events")
+      .select("addon")
+      .eq("event_id", event.id)
+      .eq("step", "dismissed"),
+  ]);
+  const dismissed = new Set((dismissals ?? []).map((d) => d.addon));
+  const eventActive = event.status === "active";
 
   return (
     <>
       <AppHeader title={event.title} backHref="/dashboard" backLabel="Meus eventos" />
       <main className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
+        <Suspense fallback={null}>
+          <div className="mb-4 empty:hidden">
+            <CheckoutReturn eventId={event.id} />
+          </div>
+        </Suspense>
         <div className="overflow-hidden rounded-card bg-card shadow-card">
           {event.image_url && (
             // eslint-disable-next-line @next/next/no-img-element
@@ -111,11 +131,13 @@ export default async function EventDetailPage({
           <div className="p-6">
             <div className="flex items-start justify-between gap-4">
               <h1 className="font-display text-2xl text-ink">{event.title}</h1>
-              <StatusBadge
-                label={STATUS_LABEL[event.status] ?? event.status}
-                tone={eventStatusTone(event.status)}
-                className="mt-1.5 shrink-0"
-              />
+              <div className="mt-1.5 flex shrink-0 flex-wrap justify-end gap-1.5">
+                {adsRemoved && <StatusBadge label="Sem anúncios" tone="mint" />}
+                <StatusBadge
+                  label={STATUS_LABEL[event.status] ?? event.status}
+                  tone={eventStatusTone(event.status)}
+                />
+              </div>
             </div>
 
             <div className="mt-3 space-y-1.5 text-sm text-ink-muted">
@@ -139,11 +161,12 @@ export default async function EventDetailPage({
 
             <TicketDivider className="my-5" />
 
-            <div className="flex items-center gap-2 rounded-2xl bg-paper px-3.5 py-2.5 text-xs text-ink-muted">
-              <LinkIcon width={14} height={14} className="shrink-0 text-ink-faint" />
-              <span className="min-w-0 flex-1 truncate">{publicUrl}</span>
-              <CopyLinkButton url={publicUrl} />
-            </div>
+            <ShareLinkCard
+              eventId={event.id}
+              eventTitle={event.title}
+              url={publicUrl}
+              offerRemoveAds={eventActive && !adsRemoved && !dismissed.has("remove_ads")}
+            />
 
             <div className="mt-5 flex gap-3">
               <Button href={`/events/${event.id}/edit`} variant="secondary">
@@ -154,7 +177,14 @@ export default async function EventDetailPage({
           </div>
         </div>
 
-        <section className="mt-6">
+        <section className="mt-6 space-y-3">
+          <CapacityCard
+            eventId={event.id}
+            confirmed={confirmedCount}
+            effectiveMax={effectiveMax}
+            peopleCap={peopleCap}
+            active={event.status === "active"}
+          />
           <EventSummaryCards
             total={totalGuestsCount ?? 0}
             confirmed={confirmedCount}
@@ -172,7 +202,7 @@ export default async function EventDetailPage({
               </div>
             }
           >
-            <PlanPanel eventId={event.id} />
+            <PlanPanel eventId={event.id} eventTitle={event.title} />
           </Suspense>
         </section>
 
@@ -209,6 +239,8 @@ export default async function EventDetailPage({
             antiPenetra={event.anti_penetra}
             initialTemplate={event.whatsapp_message_template}
             active={whatsappActive}
+            eventActive={eventActive}
+            offerDismissed={dismissed.has("whatsapp")}
           />
         </section>
       </main>

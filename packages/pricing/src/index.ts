@@ -1,4 +1,14 @@
+/**
+ * Todos os add-ons que podem existir no banco. `custom_domain` saiu de venda
+ * (não há roteamento de domínio ainda), mas continua no tipo para ler
+ * compras antigas no histórico.
+ */
 export type AddonId = "scale" | "remove_ads" | "custom_domain" | "whatsapp";
+
+/** Add-ons à venda hoje. */
+export const PURCHASABLE_ADDONS = ["scale", "remove_ads", "whatsapp"] as const;
+export type PurchasableAddonId = (typeof PURCHASABLE_ADDONS)[number];
+export type FlatAddonId = Exclude<PurchasableAddonId, "scale">;
 
 export interface ScaleTier {
   peopleLimit: number;
@@ -29,10 +39,17 @@ export const SCALE_TIERS: ScaleTier[] = [
   { peopleLimit: 500, amountCents: 14990 },
 ];
 
-export const FLAT_ADDON_PRICES: Record<Exclude<AddonId, "scale">, { label: string; amountCents: number }> = {
-  remove_ads: { label: "Remover anúncios", amountCents: 1990 },
-  custom_domain: { label: "Domínio próprio", amountCents: 3990 },
-  whatsapp: { label: "Convite por WhatsApp", amountCents: 990 },
+export const FLAT_ADDON_PRICES: Record<FlatAddonId, { label: string; amountCents: number }> = {
+  remove_ads: { label: "Remover anúncios", amountCents: 499 },
+  whatsapp: { label: "Convite por WhatsApp", amountCents: 499 },
+};
+
+/** Nome de qualquer add-on, inclusive os que saíram de venda (histórico). */
+export const ADDON_LABELS: Record<AddonId, string> = {
+  scale: "Mais convidados",
+  remove_ads: FLAT_ADDON_PRICES.remove_ads.label,
+  custom_domain: "Domínio próprio",
+  whatsapp: FLAT_ADDON_PRICES.whatsapp.label,
 };
 
 export function formatBRL(amountCents: number): string {
@@ -49,6 +66,7 @@ export interface ResolvedAddonPrice {
 
 /** Validates the requested add-on/tier and resolves its price. Returns null if invalid. */
 export function resolveAddonPrice(addon: AddonId, peopleLimit?: number | null): ResolvedAddonPrice | null {
+  if (!(PURCHASABLE_ADDONS as readonly string[]).includes(addon)) return null;
   if (addon === "scale") {
     const tier = SCALE_TIERS.find((t) => t.peopleLimit === peopleLimit);
     if (!tier) return null;
@@ -59,7 +77,11 @@ export function resolveAddonPrice(addon: AddonId, peopleLimit?: number | null): 
     };
   }
 
-  const flat = FLAT_ADDON_PRICES[addon];
+  const flat = FLAT_ADDON_PRICES[addon as FlatAddonId];
   if (!flat) return null;
   return { title: flat.label, amountCents: flat.amountCents, peopleLimit: null };
+}
+
+export function isPurchasableAddon(addon: string): addon is PurchasableAddonId {
+  return (PURCHASABLE_ADDONS as readonly string[]).includes(addon);
 }

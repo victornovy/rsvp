@@ -52,7 +52,7 @@ const FAQ = [
   {
     question: "Como funciona o pagamento dos add-ons?",
     answer:
-      "Cada add-on (mais convidados, remover anúncios, domínio próprio, convite por WhatsApp) é uma compra única por evento, processada pelo Mercado Pago — sem assinatura mensal.",
+      "Cada add-on (mais convidados, remover anúncios, convite por WhatsApp) é uma compra única por evento, processada pelo Mercado Pago — sem assinatura mensal.",
   },
 ];
 

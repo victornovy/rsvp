@@ -5,6 +5,7 @@ import type { GuestRow } from "@/lib/guest-rows";
 import { DEFAULT_WHATSAPP_TEMPLATE, renderWhatsAppTemplate, buildWhatsAppUrl } from "@/lib/whatsapp";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
+import { WhatsAppOffer } from "@/components/upsell/WhatsAppOffer";
 
 interface WhatsAppSectionProps {
   eventId: string;
@@ -15,6 +16,10 @@ interface WhatsAppSectionProps {
   antiPenetra: boolean;
   initialTemplate: string | null;
   active: boolean;
+  /** Evento ativo: só então o add-on é oferecido. */
+  eventActive: boolean;
+  /** O organizador já respondeu "Agora não" à oferta deste evento. */
+  offerDismissed: boolean;
 }
 
 function formatEventDate(iso: string) {
@@ -32,19 +37,23 @@ export function WhatsAppSection({
   antiPenetra,
   initialTemplate,
   active,
+  eventActive,
+  offerDismissed,
 }: WhatsAppSectionProps) {
   const toast = useToast();
   const [template, setTemplate] = useState(initialTemplate ?? DEFAULT_WHATSAPP_TEMPLATE);
   const [saving, setSaving] = useState(false);
   const [guests, setGuests] = useState<GuestRow[] | null>(null);
 
+  const showOffer = !active && eventActive;
+
   useEffect(() => {
-    if (!active) return;
+    if (!active && !showOffer) return;
     fetch(`/api/events/${eventId}/guests`)
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => setGuests(json?.guests ?? []))
       .catch(() => setGuests([]));
-  }, [eventId, active]);
+  }, [eventId, active, showOffer]);
 
   async function saveTemplate() {
     setSaving(true);
@@ -62,14 +71,26 @@ export function WhatsAppSection({
     }
   }
 
+  if (showOffer) {
+    return (
+      <WhatsAppOffer
+        eventId={eventId}
+        eventTitle={eventTitle}
+        previewMessage={renderWhatsAppTemplate(template, {
+          evento: eventTitle,
+          data: formatEventDate(eventDateIso),
+          link: `${appUrl}/e/${publicToken}`,
+        })}
+        guests={guests}
+        initiallyDismissed={offerDismissed}
+      />
+    );
+  }
+
   if (!active) {
     return (
       <div className="rounded-card border border-dashed border-line bg-card p-5 text-center">
-        <p className="text-sm text-ink-muted">
-          Ative o add-on <strong className="text-ink">Convite por WhatsApp</strong> na seção
-          "Plano do evento" acima para reenviar o link (ou o QR individual) de cada convidado
-          direto pelo WhatsApp.
-        </p>
+        <p className="text-sm text-ink-muted">O envio pelo WhatsApp não está ativo neste evento.</p>
       </div>
     );
   }

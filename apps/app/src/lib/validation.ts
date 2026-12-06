@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { FREE_PEOPLE_LIMIT } from "@/lib/pricing";
+import { FREE_PEOPLE_LIMIT, PURCHASABLE_ADDONS } from "@/lib/pricing";
+import { CLIENT_FUNNEL_STEPS, FUNNEL_PLACEMENTS } from "@/lib/funnel";
 
 export const eventCreateSchema = z.object({
   title: z.string().trim().min(1, "Título é obrigatório").max(200),
@@ -43,6 +44,15 @@ export const checkinSchema = z.object({
 });
 
 export const checkoutCreateSchema = z.object({
-  addon: z.enum(["scale", "remove_ads", "custom_domain", "whatsapp"]),
+  addon: z.enum(PURCHASABLE_ADDONS),
   people_limit: z.coerce.number().int().positive().optional(),
+  // Onde a compra começou, só para o funil.
+  placement: z.enum(FUNNEL_PLACEMENTS).optional(),
+});
+
+export const funnelEventSchema = z.object({
+  event_id: z.string().uuid().nullable().optional(),
+  addon: z.enum(PURCHASABLE_ADDONS),
+  step: z.enum(CLIENT_FUNNEL_STEPS),
+  placement: z.enum(FUNNEL_PLACEMENTS),
 });

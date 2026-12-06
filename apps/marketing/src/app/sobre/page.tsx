@@ -32,7 +32,7 @@ export default function AboutPage() {
           Por isso o controle de acesso não é um recurso premium escondido atrás de um plano
           caro — é o motivo do produto existir, e por isso está incluso em qualquer evento,
           mesmo no plano grátis. O que é pago são extras de conveniência: mais convidados,
-          remover anúncios, domínio próprio, convite por WhatsApp. O essencial — confirmar e
+          remover anúncios, convite por WhatsApp. O essencial — confirmar e
           controlar quem entra — não tem cadeado.
         </p>
       </div>

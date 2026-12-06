@@ -7,6 +7,7 @@ export type ApiErrorCode =
   | "VALIDATION_ERROR"
   | "LIMIT_REACHED"
   | "PLAN_LIMIT"
+  | "RATE_LIMITED"
   | "EVENT_CANCELLED"
   | "INTERNAL_ERROR";
 
