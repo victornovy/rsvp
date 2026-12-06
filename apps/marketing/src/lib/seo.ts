@@ -8,6 +8,8 @@ interface PageSeoInput {
   ogEyebrow?: string;
   type?: "website" | "article";
   publishedTime?: string;
+  modifiedTime?: string;
+  tags?: string[];
 }
 
 /** Builds page-level Metadata (canonical, OpenGraph, Twitter) from a small, consistent input shape. */
@@ -18,6 +20,8 @@ export function buildMetadata({
   ogEyebrow,
   type = "website",
   publishedTime,
+  modifiedTime,
+  tags,
 }: PageSeoInput): Metadata {
   const url = `${SITE_URL}${path}`;
   const image = ogImageUrl(title, ogEyebrow);
@@ -34,7 +38,13 @@ export function buildMetadata({
       locale: "pt_BR",
       type,
       images: [{ url: image, width: 1200, height: 630, alt: title }],
-      ...(type === "article" && publishedTime ? { publishedTime } : {}),
+      ...(type === "article"
+        ? {
+            ...(publishedTime ? { publishedTime } : {}),
+            ...(modifiedTime ? { modifiedTime } : {}),
+            ...(tags?.length ? { tags } : {}),
+          }
+        : {}),
     },
     twitter: {
       card: "summary_large_image",

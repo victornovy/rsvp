@@ -111,7 +111,7 @@ export function ShareLinkCard({
                 Link copiado. Seus convidados vão ver anúncios nesta página.
               </p>
               <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">
-                Tire os anúncios só deste evento, com pagamento único.
+                Tire os anúncios desta página e do seu painel até o dia do evento. Pagamento único.
               </p>
             </div>
           </div>

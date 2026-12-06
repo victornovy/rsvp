@@ -7,7 +7,7 @@ import { SCALE_TIERS, FLAT_ADDON_PRICES, FREE_PEOPLE_LIMIT, formatBRL } from "@r
 export const metadata: Metadata = buildMetadata({
   title: "Preços",
   description:
-    `Grátis até ${FREE_PEOPLE_LIMIT} convidados, com anti-penetra incluso. Add-ons por evento — sem assinatura — para mais gente, sem anúncios ou com convite por WhatsApp.`,
+    `Grátis até ${FREE_PEOPLE_LIMIT} convidados, com anti-penetra incluso. Extras por evento, com pagamento único: mais convidados, página sem anúncios e convite pelo WhatsApp.`,
   path: "/precos",
   ogEyebrow: "Preços",
 });
@@ -17,13 +17,13 @@ const ADDONS = [
     key: "remove_ads",
     title: FLAT_ADDON_PRICES.remove_ads.label,
     price: formatBRL(FLAT_ADDON_PRICES.remove_ads.amountCents),
-    body: "Tira os anúncios da página pública do evento.",
+    body: "Página do convidado sem anúncios — e o seu painel também, até a data do evento.",
   },
   {
     key: "whatsapp",
     title: FLAT_ADDON_PRICES.whatsapp.label,
     price: formatBRL(FLAT_ADDON_PRICES.whatsapp.amountCents),
-    body: "Botão pronto pra reenviar o link (ou o QR individual) de cada convidado pelo WhatsApp.",
+    body: "Mande o link (ou o QR de entrada) de cada convidado pelo WhatsApp, com a mensagem pronta.",
   },
 ];
 
@@ -36,8 +36,8 @@ export default function PricingPage() {
           Grátis pra começar. Pago só o que você precisar.
         </h1>
         <p className="mx-auto mt-4 max-w-lg text-sm text-ink-muted">
-          Sem assinatura mensal — cada add-on é uma compra única, por evento, e o anti-penetra
-          nunca fica atrás de paywall.
+          Sem assinatura mensal: cada extra é um pagamento único, por evento. O controle de
+          entrada com QR vem incluso em todos os planos.
         </p>
       </div>
 
@@ -64,7 +64,7 @@ export default function PricingPage() {
           <p className="font-mono text-xs uppercase tracking-widest text-ink-muted">
             Mais convidados
           </p>
-          <p className="mt-2 font-display text-lg text-ink">Escale por tier, por evento</p>
+          <p className="mt-2 font-display text-lg text-ink">Pacotes de vagas, por evento</p>
           <ul className="mt-5 space-y-2.5 text-sm text-ink-muted">
             {SCALE_TIERS.map((tier) => (
               <li key={tier.peopleLimit} className="flex items-center justify-between">
@@ -74,7 +74,7 @@ export default function PricingPage() {
             ))}
           </ul>
           <p className="mt-4 text-xs text-ink-faint">
-            Compre pelo painel do evento, quando precisar — não precisa escolher na hora de criar.
+            Escolha ao criar o evento ou depois, pelo painel, quando a lista crescer.
           </p>
         </div>
       </div>
@@ -92,8 +92,8 @@ export default function PricingPage() {
       </div>
 
       <p className="mt-10 text-center text-xs text-ink-faint">
-        Todos os add-ons são comprados de dentro do painel do evento, depois de criá-lo — o
-        checkout é processado pelo Mercado Pago.
+        Pagamento por Pix ou cartão, processado pelo Mercado Pago. Se o pagamento não for
+        concluído, nada muda no seu evento.
       </p>
     </main>
   );

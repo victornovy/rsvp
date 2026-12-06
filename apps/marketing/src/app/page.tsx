@@ -1,7 +1,7 @@
 import { CtaButton } from "@/components/CtaButton";
 import { JsonLd } from "@/components/JsonLd";
 import { APP_URL } from "@/lib/site";
-import { FREE_PEOPLE_LIMIT } from "@rsvp/pricing";
+import { FLAT_ADDON_PRICES, FREE_PEOPLE_LIMIT, formatBRL } from "@rsvp/pricing";
 
 const STEPS = [
   {
@@ -32,12 +32,12 @@ const FAQ = [
   {
     question: "O anti-penetra é pago?",
     answer:
-      "Não. QR de entrada e validação na porta vêm inclusos em qualquer evento, mesmo no plano grátis — é o diferencial do produto, não um upsell.",
+      "Não. QR de entrada e validação na porta vêm inclusos em qualquer evento, mesmo no plano grátis.",
   },
   {
     question: "Quantos convidados posso confirmar de graça?",
     answer:
-      `Até ${FREE_PEOPLE_LIMIT} pessoas por evento, sem custo. Pra mais gente, é só liberar o add-on de escala — o evento não para de aceitar confirmações, só fica bloqueado até você ampliar.`,
+      `Até ${FREE_PEOPLE_LIMIT} pessoas por evento, sem custo. Para mais gente, escolha um pacote de vagas ao criar o evento ou depois, pelo painel — pagamento único, sem assinatura.`,
   },
   {
     question: "Preciso instalar algum aplicativo?",
@@ -50,9 +50,14 @@ const FAQ = [
       "O evento funciona como uma lista de confirmação simples: link público, confirmações e lista de convidados — só sem QR e sem tela de validação na porta.",
   },
   {
-    question: "Como funciona o pagamento dos add-ons?",
+    question: "Tem anúncios?",
     answer:
-      "Cada add-on (mais convidados, remover anúncios, convite por WhatsApp) é uma compra única por evento, processada pelo Mercado Pago — sem assinatura mensal.",
+      `No plano grátis, a página de confirmação mostra anúncios. Por ${formatBRL(FLAT_ADDON_PRICES.remove_ads.amountCents)} o evento fica sem anúncios — para os convidados e no seu painel, até a data do evento.`,
+  },
+  {
+    question: "Como funciona o pagamento dos extras?",
+    answer:
+      "Mais convidados, remoção de anúncios e convite pelo WhatsApp são pagamentos únicos por evento, por Pix ou cartão, processados pelo Mercado Pago — sem assinatura mensal.",
   },
 ];
 

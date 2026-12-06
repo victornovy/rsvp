@@ -7,6 +7,8 @@ import { TicketCard, TicketDivider } from "@/components/ui/TicketCard";
 import { StatusBadge, eventStatusTone } from "@/components/ui/StatusBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PlusIcon, TicketIcon } from "@/components/icons";
+import { AdSlot } from "@/components/AdSlot";
+import { organizerIsAdFree } from "@/lib/ads";
 
 const STATUS_LABEL: Record<string, string> = {
   active: "Ativo",
@@ -50,6 +52,7 @@ export default async function DashboardPage() {
   }
 
   const activeCount = (events ?? []).filter((e) => e.status === "active").length;
+  const adFree = await organizerIsAdFree(supabase);
 
   return (
     <>
@@ -130,6 +133,8 @@ export default async function DashboardPage() {
             })}
           </ul>
         )}
+
+        <AdSlot hideAds={adFree} className="mt-10" />
       </main>
     </>
   );
