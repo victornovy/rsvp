@@ -16,7 +16,9 @@ import { EventSummaryCards } from "@/components/EventSummaryCards";
 import { ExportCsvButton } from "@/components/ExportCsvButton";
 import { PlanPanel } from "@/components/PlanPanel";
 import { WhatsAppSection } from "@/components/WhatsAppSection";
-import { hasActiveAddon } from "@/lib/addons";
+import { getPeopleCap, hasActiveAddon } from "@/lib/addons";
+import { CapacityCard } from "@/components/upsell/CapacityCard";
+import { CheckoutReturn } from "@/components/upsell/CheckoutReturn";
 
 const STATUS_LABEL: Record<string, string> = {
   active: "Ativo",
@@ -67,6 +69,8 @@ export default async function EventDetailPage({
       .eq("response", "yes"),
   ]);
   const confirmedCount = yesCount ?? 0;
+  const peopleCap = await getPeopleCap(supabase, event.id);
+  const effectiveMax = Math.min(event.max_people, peopleCap);
 
   if (event.anti_penetra) {
     const nowIso = new Date().toISOString();
@@ -102,6 +106,11 @@ export default async function EventDetailPage({
     <>
       <AppHeader title={event.title} backHref="/dashboard" backLabel="Meus eventos" />
       <main className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
+        <Suspense fallback={null}>
+          <div className="mb-4 empty:hidden">
+            <CheckoutReturn eventId={event.id} />
+          </div>
+        </Suspense>
         <div className="overflow-hidden rounded-card bg-card shadow-card">
           {event.image_url && (
             // eslint-disable-next-line @next/next/no-img-element
@@ -154,7 +163,14 @@ export default async function EventDetailPage({
           </div>
         </div>
 
-        <section className="mt-6">
+        <section className="mt-6 space-y-3">
+          <CapacityCard
+            eventId={event.id}
+            confirmed={confirmedCount}
+            effectiveMax={effectiveMax}
+            peopleCap={peopleCap}
+            active={event.status === "active"}
+          />
           <EventSummaryCards
             total={totalGuestsCount ?? 0}
             confirmed={confirmedCount}
@@ -172,7 +188,7 @@ export default async function EventDetailPage({
               </div>
             }
           >
-            <PlanPanel eventId={event.id} />
+            <PlanPanel eventId={event.id} eventTitle={event.title} />
           </Suspense>
         </section>
 

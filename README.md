@@ -141,7 +141,7 @@ cp apps/marketing/.env.example apps/marketing/.env.local
 | `NEXT_PUBLIC_APP_URL` | URL do app do produto (ex: `http://localhost:3000`) |
 | `NEXT_PUBLIC_MARKETING_URL` | URL da landing (ex: `http://localhost:3001`) |
 | `MERCADOPAGO_ACCESS_TOKEN` | Token de acesso do Mercado Pago — **usado só no servidor** (cria preferências de checkout e consulta pagamentos) |
-| `MERCADOPAGO_WEBHOOK_SECRET` | Chave secreta do webhook — opcional, mas recomendada (valida a assinatura `x-signature` antes de sequer consultar a API) |
+| `MERCADOPAGO_WEBHOOK_SECRET` | Assinatura secreta do webhook — **obrigatória**: sem ela o webhook recusa todas as notificações (503) e nenhum add-on é liberado |
 | `NEXT_PUBLIC_ADSENSE_CLIENT` | ID de cliente do AdSense (`ca-pub-...`) — deixe em branco para não exibir anúncios (ex: em dev) |
 | `NEXT_PUBLIC_ANALYTICS_ID` | Domínio configurado no Plausible (ex: `seudominio.com`) — só usado em `apps/marketing`; em branco, nenhum script de analytics carrega |
 
@@ -212,20 +212,33 @@ código em produção ainda lê — faça em dois deploys.
 
 ## 7. Configurar Mercado Pago e AdSense
 
-1. Crie uma aplicação em https://www.mercadopago.com.br/developers/panel —
-   use as **credenciais de teste** enquanto desenvolve.
-2. Copie o **Access Token** para `MERCADOPAGO_ACCESS_TOKEN`.
-3. Em **Webhooks**, configure a **Chave secreta** e copie para
-   `MERCADOPAGO_WEBHOOK_SECRET` (opcional, mas ativa a validação de
-   assinatura do webhook — ver [Monetização](#monetização-fase-4)).
-4. **A notification_url é enviada por preferência, não precisa cadastrar
-   no dashboard** — o app manda `${NEXT_PUBLIC_APP_URL}/api/webhooks/mercadopago`
-   em cada checkout criado. Isso significa que **localhost não recebe
-   webhook** (o MP não alcança sua máquina) — para testar o fluxo completo
-   localmente, exponha a porta com um túnel (`ngrok http 3000` ou similar)
-   e aponte `NEXT_PUBLIC_APP_URL` para a URL pública temporária enquanto
-   testa pagamento.
-5. Para anúncios, crie um site no [Google AdSense](https://adsense.google.com/)
+1. Use uma conta de **vendedor** do Mercado Pago (o login do Mercado Livre
+   serve; para emitir nota, prefira conta PJ/MEI). Cadastre uma **chave
+   Pix** na conta, senão o Pix não aparece no checkout.
+2. Em https://www.mercadopago.com.br/developers/panel/app → **Criar
+   aplicação** → *Pagamentos online* → **Checkout Pro**.
+3. Comece pelas **credenciais de teste**: Access Token de teste em
+   `MERCADOPAGO_ACCESS_TOKEN`, e em *Contas de teste* crie um comprador e um
+   vendedor de teste (pague com os cartões de teste da documentação).
+4. Na aplicação → **Webhooks** → *Configurar notificações*: URL
+   `https://<seu app>/api/webhooks/mercadopago`, evento **Pagamentos**.
+   Copie a **assinatura secreta** para `MERCADOPAGO_WEBHOOK_SECRET`
+   (obrigatória) e use *Simular* para conferir que chega 200. O app também
+   manda essa URL em cada checkout (`notification_url`, com
+   `source_news=webhooks` para receber só o formato assinado). Localhost
+   não recebe webhook: para testar o fluxo completo local, exponha a porta
+   com um túnel (`ngrok http 3000` ou similar) e aponte
+   `NEXT_PUBLIC_APP_URL` para a URL pública temporária.
+5. `NEXT_PUBLIC_APP_URL` precisa ser a URL pública (https) do app: é a
+   base da `notification_url` e da volta do pagamento. Sem ela o checkout
+   recusa iniciar.
+6. Para produção, ative as **credenciais de produção** (dados do negócio
+   + termos) e troque o Access Token. No Netlify, cadastre as duas
+   variáveis do Mercado Pago como secretas, só para Functions.
+7. Teste ponta a ponta: compre um pacote, veja o *Histórico de
+   notificações* no painel do Mercado Pago, os logs de Functions no Netlify
+   e a linha em `payments` com `provider_payment_id` preenchido.
+8. Para anúncios, crie um site no [Google AdSense](https://adsense.google.com/)
    e copie o ID de cliente (`ca-pub-...`) para `NEXT_PUBLIC_ADSENSE_CLIENT`.
    Sem essa variável, o `<AdSlot />` simplesmente não renderiza nada — útil
    para não precisar de conta de AdSense em dev.
@@ -337,42 +350,43 @@ cobre até 25 pessoas por evento, QR + validação na porta inclusos, e exibe
 anúncios na página pública. O que é pago são **add-ons por evento** — não
 existe assinatura nem plano "premium" que desbloqueie o anti-penetra.
 
-**1. Catálogo.** `apps/app/src/lib/pricing.ts` define os três add-ons:
-`scale` (mais convidados, em tiers de 50/100/200/500 pessoas),
-`remove_ads` e `custom_domain` (preço fixo cada). Preços em centavos, só
-pra não lidar com ponto flutuante em dinheiro.
+**1. Catálogo.** `packages/pricing` define os add-ons: `scale` (mais
+convidados, em pacotes de 50/100/200/500 pessoas), `remove_ads`,
+`custom_domain` e `whatsapp` (preço fixo cada). Preços em centavos.
 
 **2. Checkout —** `POST /api/checkout/:eventId`. Autenticado, dono do
-evento (checado via RLS antes de criar qualquer coisa). Cria uma
-*preference* no Mercado Pago (SDK oficial `mercadopago`) com
-`external_reference = "{event_id}:{addon}"` e, para o addon `scale`, o
-`people_limit` escolhido vai no campo `metadata` da preferência (não dá
-pra colocar no `external_reference`, que tem formato fixo). Grava uma
-linha `payments` com `status='pending'` — isso é só auditoria de que um
-checkout foi iniciado; **a liberação de verdade não depende dessa linha**.
-Devolve o `init_point` (URL do Checkout Pro), pro qual o navegador do
-organizador é redirecionado inteiro (`window.location.href`, não popup).
+evento (checado via RLS). O client manda só o add-on e o pacote; preço e
+limite saem do catálogo. Recusa comprar o que o evento já tem (pacote ≤
+teto atual, add-on já ativo) e limita a 5 checkouts abertos por evento em
+10 minutos (`RATE_LIMITED`). Grava a **intenção** em `payments` (service
+role; `checkout_id = id`) com evento, add-on, pacote e valor, e cria a
+*preference* no Mercado Pago com `external_reference = <id da intenção>`.
+O `init_point` só é aceito (no servidor e de novo no navegador) se for
+https em `mercadopago.com.br`/`mercadopago.com`. A volta (`back_urls`) é
+`/events/:id?checkout=<id>`.
 
-**3. Webhook —** `POST /api/webhooks/mercadopago`. Este é o único lugar
-onde um add-on é ativado. Nunca confia no corpo da notificação:
-   - Se `MERCADOPAGO_WEBHOOK_SECRET` está configurado, valida a assinatura
-     `x-signature` com o `WebhookSignatureValidator` do próprio SDK antes
-     de qualquer outra coisa (401 se inválida).
-   - **Sempre**, com ou sem essa validação, busca o pagamento de novo na
-     API do Mercado Pago (`GET /v1/payments/:id`, autenticado com
-     `MERCADOPAGO_ACCESS_TOKEN`) e usa só essa resposta — status, valor e
-     `external_reference` do payload da notificação são ignorados. Um
-     invasor que forje uma notificação não consegue ativar nada, porque a
-     ativação depende do que o MP realmente tem registrado para aquele
-     `payment_id`.
-   - **Idempotência:** `payments.provider_payment_id` é `unique`. Se o
-     mesmo `payment_id` chegar de novo com o mesmo status, a rota não faz
-     nada. Se chegar com status diferente (ex: `pending` → `approved`),
-     atualiza e ativa o add-on só nessa transição.
-   - Aprovado → cria (ou reativa) a linha `event_addons` correspondente e
-     aplica o efeito: `scale` aumenta `events.max_people` (nunca diminui —
-     usa `greatest`) e seta `is_paid=true`; os outros dois só setam
-     `is_paid=true` e ficam de flag pra `hasActiveAddon` checar depois.
+**3. Webhook —** `POST /api/webhooks/mercadopago`, o único lugar onde um
+add-on é ativado. A rota valida a assinatura `x-signature` (**obrigatória**;
+sem `MERCADOPAGO_WEBHOOK_SECRET` responde 503 e não processa nada), rebusca
+o pagamento na API do Mercado Pago com o nosso token e entrega essa
+resposta para `applyPaymentNotification` (`apps/app/src/lib/payment-notifications.ts`):
+   - Evento, add-on, pacote e valor vêm da intenção apontada pelo
+     `external_reference` — nada do payload da notificação é usado.
+   - Só libera se **valor e moeda pagos** baterem com a intenção (BRL, em
+     centavos); divergência fica registrada e logada para revisão manual.
+   - Cada tentativa de pagamento é uma linha em `payments` ligada ao
+     checkout por `checkout_id` (o Checkout Pro aceita nova tentativa depois
+     de um cartão recusado). `provider_payment_id` é `unique` e a primeira
+     tentativa "reivindica" a intenção com update condicional, então
+     notificações repetidas ou concorrentes não duplicam nada.
+   - Aprovado → `event_addons` com `payment_id` (único: ativar de novo não
+     duplica); `scale` sobe `events.max_people` (nunca desce) e tudo marca
+     `is_paid=true`.
+   - Estorno/contestação (`refunded`/`charged_back`) → cancela o add-on
+     daquele pagamento e recalcula `is_paid`. Ninguém sai da lista: a
+     lotação efetiva só passa a bloquear novas confirmações.
+   - Falha transitória (API do Mercado Pago ou banco) responde 5xx para o
+     Mercado Pago tentar de novo — tudo é idempotente.
 
 **4. Enforcement do teto —** `lib/addons.ts`. `getPeopleCap` é o teto
 contratado: `FREE_PEOPLE_LIMIT` (25, em `packages/pricing`) ou o maior
@@ -396,17 +410,30 @@ tem `remove_ads` ativo (`hasActiveAddon`). Só é usado em
 (`next/script strategy="afterInteractive"`) depois da página interativa,
 então não atrasa a confirmação de presença.
 
-**6. Painel — "Plano do evento"** (`PlanPanel.tsx`, em `/events/:id`).
-Mostra o teto atual, se anúncios estão ativos, se tem domínio próprio, e
-botões de upgrade por tier/add-on que disparam o checkout. Ao voltar do
-Mercado Pago (`back_urls` apontam pro próprio `/events/:id`), lê o
-`?status=` que o MP anexa na URL de retorno pra mostrar um toast — como a
-liberação de verdade só acontece quando o webhook chega (pode ser alguns
-segundos depois do redirect), o retorno também dispara um refetch do
-billing após um pequeno delay.
-`GET /api/events/:id/billing` devolve add-ons ativos e o histórico de
-`payments` pro dono do evento (via RLS, sem precisar de service role pra
-leitura).
+**6. Upsell e painel.**
+   - **Formulário do evento** (`EventForm.tsx`): pedir mais pessoas que o
+     teto não trava o campo — abre `ScaleUpsellCard` com os pacotes e o
+     recomendado para o número pedido (acima de 500, contato). O botão vira
+     "Criar evento e liberar N vagas · R$ X" e sempre há a saída "Criar com
+     25 vagas grátis"/"Agora não". Antes de pagar, `CheckoutReviewSheet`
+     (diálogo acessível) resume evento, vagas, valor e a nota de segurança.
+     O evento é salvo **no teto atual** antes de ir ao Mercado Pago, então
+     desistir não perde nada; quem sobe o limite é o webhook.
+   - **Página do evento:** `CapacityCard` mostra a lotação e avisa quando
+     faltam 20% (mínimo 3) das vagas ou lotou — sugerindo Editar se o
+     organizador só reduziu o próprio limite, ou os pacotes, se já está no
+     teto. `PlanPanel` (Plano do evento) usa a mesma revisão antes de cada
+     compra.
+   - **Volta do pagamento:** `CheckoutReturn` lê `?checkout=<id>` e consulta
+     `GET /api/events/:id/checkout-status`, que só diz "aprovado" quando o
+     webhook já ativou o add-on — o `status` que o Mercado Pago põe na URL
+     é ignorado. Estados: confirmando, aprovado, aguardando (Pix) e
+     recusado, com "gerar novo pagamento"/"tentar de novo".
+   - `GET /api/events/:id/billing` devolve add-ons e o histórico de
+     pagamentos já notificados (checkouts abandonados não aparecem), via
+     RLS.
+
+Prints das telas em `docs/preview-upsell/`.
 
 ## Site de marketing (Fase 5)
 

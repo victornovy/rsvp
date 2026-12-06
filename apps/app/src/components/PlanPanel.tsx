@@ -1,11 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { StatusBadge, type BadgeTone } from "@/components/ui/StatusBadge";
 import { useToast } from "@/components/ui/Toast";
-import { SCALE_TIERS, FLAT_ADDON_PRICES, formatBRL, type AddonId } from "@/lib/pricing";
+import {
+  SCALE_TIERS,
+  FLAT_ADDON_PRICES,
+  formatBRL,
+  resolveAddonPrice,
+  type AddonId,
+} from "@/lib/pricing";
+import { CheckoutReviewSheet } from "@/components/upsell/CheckoutReviewSheet";
+import { startCheckout } from "@/lib/checkout-client";
+import { BILLING_CHANGED_EVENT, OPEN_TIERS_EVENT } from "@/lib/plan-events";
 import type { EventAddon, Payment } from "@rsvp/db";
 
 interface Billing {
@@ -40,19 +48,17 @@ const ADDON_TITLE: Record<AddonId, string> = {
   whatsapp: FLAT_ADDON_PRICES.whatsapp.label,
 };
 
-export function PlanPanel({ eventId }: { eventId: string }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+export function PlanPanel({ eventId, eventTitle }: { eventId: string; eventTitle: string }) {
   const toast = useToast();
+  const rootRef = useRef<HTMLDivElement>(null);
 
   const [billing, setBilling] = useState<Billing | null>(null);
   const [loading, setLoading] = useState(true);
-  const [checkingOut, setCheckingOut] = useState<string | null>(null);
+  const [review, setReview] = useState<{ addon: AddonId; peopleLimit?: number } | null>(null);
+  const [checkingOut, setCheckingOut] = useState(false);
   const [showTiers, setShowTiers] = useState(false);
 
   async function loadBilling() {
-    setLoading(true);
     const res = await fetch(`/api/events/${eventId}/billing`).catch(() => null);
     if (res?.ok) {
       setBilling(await res.json());
@@ -62,47 +68,40 @@ export function PlanPanel({ eventId }: { eventId: string }) {
 
   useEffect(() => {
     loadBilling();
+
+    // Avisos de outros componentes da página: pagamento confirmado
+    // (CheckoutReturn) e "Liberar mais vagas" (CapacityCard).
+    const onBillingChanged = () => loadBilling();
+    const onOpenTiers = () => {
+      setShowTiers(true);
+      rootRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    window.addEventListener(BILLING_CHANGED_EVENT, onBillingChanged);
+    window.addEventListener(OPEN_TIERS_EVENT, onOpenTiers);
+    return () => {
+      window.removeEventListener(BILLING_CHANGED_EVENT, onBillingChanged);
+      window.removeEventListener(OPEN_TIERS_EVENT, onOpenTiers);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId]);
 
-  useEffect(() => {
-    const status = searchParams.get("status") ?? searchParams.get("collection_status");
-    if (!status) return;
-
-    if (status === "approved") {
-      toast.success("Pagamento aprovado! Liberando o add-on — pode levar alguns segundos.");
-      setTimeout(loadBilling, 2500);
-    } else if (status === "pending" || status === "in_process") {
-      toast.info("Pagamento em análise. Assim que for aprovado, o add-on é liberado.");
-    } else {
-      toast.error("Pagamento não foi concluído.");
-    }
-
-    router.replace(pathname);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
-
-  async function checkout(addon: AddonId, peopleLimit?: number) {
-    setCheckingOut(addon + (peopleLimit ?? ""));
-    try {
-      const res = await fetch(`/api/checkout/${eventId}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ addon, people_limit: peopleLimit }),
-      }).catch(() => null);
-
-      if (!res?.ok) {
-        const json = await res?.json().catch(() => null);
-        toast.error(json?.error?.message ?? "Não foi possível iniciar o pagamento.");
-        return;
-      }
-
-      const json = await res.json();
-      window.location.href = json.init_point;
-    } finally {
-      setCheckingOut(null);
-    }
+  function checkout(addon: AddonId, peopleLimit?: number) {
+    setReview({ addon, peopleLimit });
   }
+
+  async function confirmCheckout() {
+    if (!review) return;
+    setCheckingOut(true);
+    const result = await startCheckout(eventId, review.addon, review.peopleLimit);
+    if (!result.ok) {
+      setCheckingOut(false);
+      setReview(null);
+      toast.error(result.message);
+    }
+    // Com sucesso, o navegador já está indo para o Mercado Pago.
+  }
+
+  const reviewPrice = review ? resolveAddonPrice(review.addon, review.peopleLimit) : null;
 
   if (loading || !billing) {
     return (
@@ -113,7 +112,7 @@ export function PlanPanel({ eventId }: { eventId: string }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div ref={rootRef} id="plano" className="scroll-mt-20 space-y-4">
       <div className="rounded-card border border-line bg-card p-5">
         <div className="flex items-center justify-between">
           <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
@@ -167,9 +166,7 @@ export function PlanPanel({ eventId }: { eventId: string }) {
                     key={tier.peopleLimit}
                     type="button"
                     onClick={() => checkout("scale", tier.peopleLimit)}
-                    disabled={
-                      checkingOut !== null || billing.peopleCap >= tier.peopleLimit
-                    }
+                    disabled={checkingOut || billing.peopleCap >= tier.peopleLimit}
                     className="rounded-2xl border border-line bg-card p-3 text-center transition hover:border-guava disabled:opacity-40"
                   >
                     <p className="font-mono text-sm font-semibold text-ink">
@@ -187,7 +184,7 @@ export function PlanPanel({ eventId }: { eventId: string }) {
               size="sm"
               variant="secondary"
               onClick={() => checkout("remove_ads")}
-              disabled={billing.adsRemoved || checkingOut !== null}
+              disabled={billing.adsRemoved || checkingOut}
             >
               {billing.adsRemoved
                 ? "Anúncios já removidos"
@@ -197,7 +194,7 @@ export function PlanPanel({ eventId }: { eventId: string }) {
               size="sm"
               variant="secondary"
               onClick={() => checkout("custom_domain")}
-              disabled={billing.customDomain || checkingOut !== null}
+              disabled={billing.customDomain || checkingOut}
             >
               {billing.customDomain
                 ? "Domínio próprio ativo"
@@ -207,7 +204,7 @@ export function PlanPanel({ eventId }: { eventId: string }) {
               size="sm"
               variant="secondary"
               onClick={() => checkout("whatsapp")}
-              disabled={billing.whatsappActive || checkingOut !== null}
+              disabled={billing.whatsappActive || checkingOut}
             >
               {billing.whatsappActive
                 ? "Convite por WhatsApp ativo"
@@ -248,6 +245,44 @@ export function PlanPanel({ eventId }: { eventId: string }) {
             ))}
           </ul>
         </div>
+      )}
+
+      {review && reviewPrice && (
+        <CheckoutReviewSheet
+          open
+          heading={
+            review.addon === "scale" ? `Liberar ${reviewPrice.peopleLimit} vagas` : ADDON_TITLE[review.addon]
+          }
+          rows={[
+            { label: "Evento", value: eventTitle },
+            ...(review.addon === "scale"
+              ? [
+                  {
+                    label: "Vagas",
+                    value: (
+                      <span className="font-mono">
+                        {billing.peopleCap} → {reviewPrice.peopleLimit}
+                      </span>
+                    ),
+                  },
+                ]
+              : []),
+            {
+              label: "Valor",
+              value: (
+                <>
+                  {formatBRL(reviewPrice.amountCents)}{" "}
+                  <span className="font-normal text-ink-muted">· pagamento único</span>
+                </>
+              ),
+            },
+            { label: "Formas", value: <span className="font-normal">Pix ou cartão</span> },
+          ]}
+          note="Se o pagamento não for concluído, nada muda no seu evento."
+          busy={checkingOut}
+          onConfirm={confirmCheckout}
+          onClose={() => setReview(null)}
+        />
       )}
     </div>
   );
