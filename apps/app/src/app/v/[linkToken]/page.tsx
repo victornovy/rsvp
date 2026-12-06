@@ -13,9 +13,9 @@ export const metadata: Metadata = {
 };
 
 const REASON_MESSAGE: Record<string, string> = {
-  expired: "Este link de validação expirou.",
-  revoked: "Este link de validação foi revogado pelo organizador.",
-  not_found: "Link de validação não encontrado.",
+  expired: "Este link da portaria expirou.",
+  revoked: "Este link da portaria foi desativado pelo organizador.",
+  not_found: "Link da portaria não encontrado.",
 };
 
 export default async function ValidatorPage({
@@ -41,7 +41,7 @@ export default async function ValidatorPage({
     <main className="min-h-screen bg-ink px-4 py-6">
       <div className="mx-auto max-w-sm">
         <p className="text-center font-mono text-[11px] uppercase tracking-widest text-white/50">
-          Validação de entrada
+          Portaria
         </p>
         <h1 className="mt-1 text-center font-display text-xl text-white">{context.event.title}</h1>
         <div className="mt-6">

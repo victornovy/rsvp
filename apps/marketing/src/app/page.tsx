@@ -114,7 +114,7 @@ export default function LandingPage() {
           Como funciona
         </p>
         <h2 className="mt-2 text-center font-display text-2xl text-ink sm:text-3xl">
-          Três passos, do link ao portão
+          Três passos, do convite à portaria
         </h2>
 
         <div className="mt-10 grid gap-6 sm:grid-cols-3">

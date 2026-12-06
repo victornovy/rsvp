@@ -192,8 +192,8 @@ export function ValidatorScanner({ linkToken }: { linkToken: string }) {
           )}
           {state.kind === "link_invalid" && (
             <>
-              <p className="font-display text-3xl text-white">Link expirado ou revogado</p>
-              <p className="text-sm text-white/80">Peça um novo link de validação ao organizador.</p>
+              <p className="font-display text-3xl text-white">Link expirado ou desativado</p>
+              <p className="text-sm text-white/80">Peça um novo link da portaria ao organizador.</p>
             </>
           )}
 
