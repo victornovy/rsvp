@@ -21,6 +21,8 @@ import { organizerIsAdFree } from "@/lib/ads";
 import { AdSlot } from "@/components/AdSlot";
 import { CapacityCard } from "@/components/upsell/CapacityCard";
 import { CheckoutReturn } from "@/components/upsell/CheckoutReturn";
+import { AgeSummaryCard } from "@/components/AgeSummaryCard";
+import { summarizeAges } from "@/lib/ages";
 
 const STATUS_LABEL: Record<string, string> = {
   active: "Ativo",
@@ -58,6 +60,7 @@ export default async function EventDetailPage({
 
   let validatorLinks: ValidatorLink[] = [];
   let checkedInCount = 0;
+  let manualCount = 0;
 
   const [{ count: totalGuestsCount }, { count: yesCount }] = await Promise.all([
     supabase
@@ -72,11 +75,21 @@ export default async function EventDetailPage({
   ]);
   const confirmedCount = yesCount ?? 0;
   const peopleCap = await getPeopleCap(supabase, event.id);
+
+  let ageSummary = null;
+  if (event.ask_age) {
+    const { data: confirmedAges } = await supabase
+      .from("guests")
+      .select("age")
+      .eq("event_id", event.id)
+      .eq("response", "yes");
+    ageSummary = summarizeAges((confirmedAges ?? []).map((g) => g.age), event.child_age_limit);
+  }
   const effectiveMax = Math.min(event.max_people, peopleCap);
 
   if (event.anti_penetra) {
     const nowIso = new Date().toISOString();
-    const [{ data: activeLinks }, { count: usedCount }] = await Promise.all([
+    const [{ data: activeLinks }, { count: usedCount }, { count: manualUsed }] = await Promise.all([
       supabase
         .from("access_links")
         .select("id, token, label, expires_at")
@@ -90,6 +103,12 @@ export default async function EventDetailPage({
         .select("id", { count: "exact", head: true })
         .eq("event_id", event.id)
         .eq("status", "used"),
+      supabase
+        .from("credentials")
+        .select("id", { count: "exact", head: true })
+        .eq("event_id", event.id)
+        .eq("status", "used")
+        .eq("checkin_method", "manual"),
     ]);
 
     validatorLinks = (activeLinks ?? []).map((link) => ({
@@ -100,6 +119,7 @@ export default async function EventDetailPage({
       expires_at: link.expires_at,
     }));
     checkedInCount = usedCount ?? 0;
+    manualCount = manualUsed ?? 0;
   }
 
   const [whatsappActive, adsRemoved, panelAdFree, { data: dismissals }] = await Promise.all([
@@ -115,6 +135,7 @@ export default async function EventDetailPage({
   ]);
   const dismissed = new Set((dismissals ?? []).map((d) => d.addon));
   const eventActive = event.status === "active";
+  const listMode = event.invite_mode === "list";
 
   return (
     <>
@@ -164,12 +185,20 @@ export default async function EventDetailPage({
 
             <TicketDivider className="my-5" />
 
-            <ShareLinkCard
-              eventId={event.id}
-              eventTitle={event.title}
-              url={publicUrl}
-              offerRemoveAds={eventActive && !adsRemoved && !dismissed.has("remove_ads")}
-            />
+            {listMode ? (
+              <p className="rounded-2xl bg-paper px-3.5 py-2.5 text-xs leading-relaxed text-ink-muted">
+                <strong className="font-semibold text-ink">Lista de convidados:</strong> cada pessoa
+                cadastrada em Convidados recebe um link pessoal para confirmar. O link geral do
+                evento não aceita nomes novos.
+              </p>
+            ) : (
+              <ShareLinkCard
+                eventId={event.id}
+                eventTitle={event.title}
+                url={publicUrl}
+                offerRemoveAds={eventActive && !adsRemoved && !dismissed.has("remove_ads")}
+              />
+            )}
 
             <div className="mt-5 flex gap-3">
               <Button href={`/events/${event.id}/edit`} variant="secondary">
@@ -194,6 +223,7 @@ export default async function EventDetailPage({
             checkedIn={checkedInCount}
             antiPenetra={event.anti_penetra}
           />
+          {ageSummary && <AgeSummaryCard summary={ageSummary} />}
         </section>
 
         <section className="mt-8">
@@ -217,6 +247,7 @@ export default async function EventDetailPage({
                 eventId={event.id}
                 initialConfirmed={confirmedCount}
                 initialCheckedIn={checkedInCount}
+                initialManual={manualCount}
               />
               <ValidatorLinkPanel eventId={event.id} initialLinks={validatorLinks} />
             </div>
@@ -228,7 +259,16 @@ export default async function EventDetailPage({
             <h2 className="font-display text-lg text-ink">Convidados</h2>
             <ExportCsvButton eventId={event.id} />
           </div>
-          <GuestList eventId={event.id} antiPenetra={event.anti_penetra} />
+          <GuestList
+            eventId={event.id}
+            antiPenetra={event.anti_penetra}
+            inviteMode={event.invite_mode}
+            appUrl={appUrl}
+            defaultCompanions={event.default_companions}
+            eventActive={eventActive}
+            publicToken={event.public_token}
+            askAge={event.ask_age}
+          />
         </section>
 
         <section className="mt-8">
@@ -240,6 +280,7 @@ export default async function EventDetailPage({
             publicToken={event.public_token}
             appUrl={appUrl}
             antiPenetra={event.anti_penetra}
+            inviteMode={event.invite_mode}
             initialTemplate={event.whatsapp_message_template}
             active={whatsappActive}
             eventActive={eventActive}

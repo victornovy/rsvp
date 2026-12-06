@@ -10,10 +10,16 @@ export interface GuestRow {
   contact: string | null;
   response: string;
   guest_token: string;
+  companions_allowed: number | null;
+  cancelled_at: string | null;
+  responded_by: string | null;
+  age: number | null;
   created_at: string;
   updated_at: string;
   credential: Credential | null;
   checked_in_via: string | null;
+  /** Acompanhantes confirmados deste titular, independente dos filtros. */
+  companions: { name: string; age: number | null }[];
 }
 
 export interface GuestFilters {
@@ -34,7 +40,7 @@ export async function fetchGuestRows(
 ): Promise<GuestRow[]> {
   let query = supabase
     .from("guests")
-    .select("*, credentials(id, event_id, guest_id, status, checked_in_at, checked_in_by, qr_token, created_at)")
+    .select("*, credentials(id, event_id, guest_id, status, checked_in_at, checked_in_by, checkin_method, qr_token, created_at)")
     .eq("event_id", eventId)
     .order("created_at", { ascending: true });
 
@@ -51,13 +57,25 @@ export async function fetchGuestRows(
     // self-referencing (o gerador de tipos trata guests_main_guest_id_fkey
     // como 1:N nos dois sentidos, então tipar o embed como objeto único
     // não é confiável — resolvemos isso à mão em vez de arriscar o tipo).
-    supabase.from("guests").select("id, name").eq("event_id", eventId),
+    supabase
+      .from("guests")
+      .select("id, name, age, main_guest_id, response, created_at")
+      .eq("event_id", eventId)
+      .order("created_at", { ascending: true }),
     supabase.from("access_links").select("token, label").eq("event_id", eventId).eq("kind", "validator"),
   ]);
 
   if (error) throw error;
 
   const namesById = new Map((allGuestNames ?? []).map((g) => [g.id, g.name]));
+  const companionsByMain = new Map<string, { name: string; age: number | null }[]>();
+  for (const g of allGuestNames ?? []) {
+    if (!g.main_guest_id || g.response !== "yes") continue;
+    companionsByMain.set(g.main_guest_id, [
+      ...(companionsByMain.get(g.main_guest_id) ?? []),
+      { name: g.name, age: g.age },
+    ]);
+  }
 
   const linkLabels = new Map<string, string>();
   for (const link of links ?? []) {
@@ -79,6 +97,7 @@ export async function fetchGuestRows(
       main_guest_name: guest.main_guest_id ? (namesById.get(guest.main_guest_id) ?? null) : null,
       credential: current,
       checked_in_via: checkedInVia,
+      companions: guest.main_guest_id ? [] : (companionsByMain.get(guest.id) ?? []),
     };
   });
 

@@ -1,11 +1,6 @@
 import type { Metadata } from "next";
-import dynamic from "next/dynamic";
 import { getValidatorLinkContext } from "@/lib/validator";
-
-const ValidatorScanner = dynamic(
-  () => import("@/components/ValidatorScanner").then((mod) => mod.ValidatorScanner),
-  { ssr: false },
-);
+import { GateTabs } from "@/components/GateTabs";
 
 // Tela operacional da portaria — nunca deve ser indexada nem exibir anúncios.
 export const metadata: Metadata = {
@@ -45,7 +40,10 @@ export default async function ValidatorPage({
         </p>
         <h1 className="mt-1 text-center font-display text-xl text-white">{context.event.title}</h1>
         <div className="mt-6">
-          <ValidatorScanner linkToken={params.linkToken} />
+          <GateTabs
+            linkToken={params.linkToken}
+            manualEnabled={context.event.allow_manual_checkin}
+          />
         </div>
       </div>
     </main>

@@ -12,6 +12,11 @@ import {
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SearchIcon } from "@/components/icons";
 import { useToast } from "@/components/ui/Toast";
+import { InviteManager } from "@/components/InviteManager";
+import { InviteActions } from "@/components/InviteActions";
+import { effectiveCompanionQuota } from "@/lib/companion-quota";
+import { inviteUrl } from "@/lib/invite-links";
+import { formatPhone } from "@/lib/phone";
 
 const statTiles = [
   { key: "yes" as const, label: "Confirmados", text: "text-mint", bg: "bg-mint-light" },
@@ -28,7 +33,29 @@ function formatTime(iso: string) {
   );
 }
 
-export function GuestList({ eventId, antiPenetra }: { eventId: string; antiPenetra: boolean }) {
+export function GuestList({
+  eventId,
+  antiPenetra,
+  inviteMode = "open",
+  appUrl = "",
+  defaultCompanions = 0,
+  eventActive = true,
+  publicToken = "",
+  askAge = false,
+}: {
+  eventId: string;
+  antiPenetra: boolean;
+  /** Modo lista: cadastro de convites e ações por convite. */
+  inviteMode?: string;
+  appUrl?: string;
+  defaultCompanions?: number;
+  eventActive?: boolean;
+  /** Para o link da credencial (imprimir/enviar o QR de quem não tem celular). */
+  publicToken?: string;
+  /** O evento pede a idade: mostra na lista e no "confirmar" do organizador. */
+  askAge?: boolean;
+}) {
+  const listMode = inviteMode === "list";
   const [guests, setGuests] = useState<GuestRow[]>([]);
   const [counts, setCounts] = useState({ yes: 0, no: 0, pending: 0, total: 0 });
   const [search, setSearch] = useState("");
@@ -103,6 +130,10 @@ export function GuestList({ eventId, antiPenetra }: { eventId: string; antiPenet
 
   return (
     <div>
+      {listMode && eventActive && (
+        <InviteManager eventId={eventId} defaultCompanions={defaultCompanions} onAdded={() => loadGuests()} />
+      )}
+
       <div className="mb-4 grid grid-cols-3 gap-3">
         {statTiles.map((tile) => (
           <div key={tile.key} className={`rounded-2xl ${tile.bg} p-3.5 text-center`}>
@@ -174,7 +205,9 @@ export function GuestList({ eventId, antiPenetra }: { eventId: string; antiPenet
           description={
             hasActiveFilters
               ? "Ajuste a busca ou os filtros."
-              : "Compartilhe o link do evento para começar a receber confirmações."
+              : listMode
+                ? "Cadastre os convidados acima. Cada um recebe um link pessoal para confirmar."
+                : "Compartilhe o link do evento para começar a receber confirmações."
           }
         />
       ) : (
@@ -182,22 +215,69 @@ export function GuestList({ eventId, antiPenetra }: { eventId: string; antiPenet
           {guests.map((guest) => (
             <li key={guest.id} className="flex items-start justify-between gap-3 px-4 py-3.5">
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-ink">{guest.name}</p>
+                <p className="truncate text-sm font-medium text-ink">
+                  {guest.name}
+                  {guest.age !== null && (
+                    <span className="font-normal text-ink-muted"> · {guest.age} {guest.age === 1 ? "ano" : "anos"}</span>
+                  )}
+                </p>
                 {guest.main_guest_id && (
                   <p className="truncate text-xs text-ink-faint">
                     acompanhante de {guest.main_guest_name ?? "titular"}
                   </p>
                 )}
                 {guest.contact && (
-                  <p className="truncate text-xs text-ink-muted">{guest.contact}</p>
+                  <p className="truncate text-xs text-ink-muted">{formatPhone(guest.contact)}</p>
+                )}
+                {listMode && !guest.main_guest_id && guest.response !== "pending" && !guest.cancelled_at && (
+                  <p className="text-[11px] text-ink-faint">
+                    {guest.responded_by === "organizer" ? "resposta dada por você" : "respondido pelo convidado"}
+                    {(() => {
+                      const quota = effectiveCompanionQuota(guest.companions_allowed, {
+                        invite_mode: inviteMode,
+                        default_companions: defaultCompanions,
+                      });
+                      return quota ? ` · até ${quota} acompanhante(s)` : "";
+                    })()}
+                  </p>
+                )}
+                {antiPenetra && publicToken && !guest.main_guest_id && guest.response === "yes" && !guest.cancelled_at && (
+                  <a
+                    href={`/e/${publicToken}/credencial/${guest.guest_token}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-0.5 inline-block text-[11px] font-semibold text-guava underline decoration-dotted underline-offset-2"
+                  >
+                    {guest.companions.length > 0 ? "credenciais (imprimir)" : "credencial (imprimir)"}
+                  </a>
+                )}
+                {listMode && !guest.main_guest_id && eventActive && (
+                  <InviteActions
+                    eventId={eventId}
+                    invite={guest}
+                    companions={guest.companions}
+                    askAge={askAge}
+                    companionQuota={
+                      effectiveCompanionQuota(guest.companions_allowed, {
+                        invite_mode: inviteMode,
+                        default_companions: defaultCompanions,
+                      }) ?? 0
+                    }
+                    inviteLink={inviteUrl(appUrl, guest.guest_token)}
+                    onChanged={() => loadGuests()}
+                  />
                 )}
               </div>
 
               <div className="flex shrink-0 flex-col items-end gap-1.5">
-                <StatusBadge
-                  label={GUEST_RESPONSE_LABEL[guest.response] ?? guest.response}
-                  tone={guestResponseTone(guest.response)}
-                />
+                {guest.cancelled_at ? (
+                  <StatusBadge label="Convite cancelado" tone="clay" />
+                ) : (
+                  <StatusBadge
+                    label={GUEST_RESPONSE_LABEL[guest.response] ?? guest.response}
+                    tone={guestResponseTone(guest.response)}
+                  />
+                )}
 
                 {antiPenetra && guest.credential && (
                   <div className="flex flex-col items-end gap-1">
@@ -233,6 +313,7 @@ export function GuestList({ eventId, antiPenetra }: { eventId: string; antiPenet
                       <p className="text-[10px] text-ink-faint">
                         entrou às {formatTime(guest.credential.checked_in_at)}
                         {guest.checked_in_via ? ` · ${guest.checked_in_via}` : ""}
+                        {guest.credential.checkin_method === "manual" ? " · entrada manual" : ""}
                       </p>
                     )}
                   </div>

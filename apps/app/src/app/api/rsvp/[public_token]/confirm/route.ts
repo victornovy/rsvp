@@ -1,6 +1,6 @@
 import { createSupabaseServiceClient, generateToken } from "@rsvp/db";
 import { apiError, apiOk, dbWriteError, internalError } from "@/lib/api-response";
-import { rsvpConfirmSchema } from "@/lib/validation";
+import { missingAgeError, rsvpConfirmSchema } from "@/lib/validation";
 import { ensureCredential } from "@/lib/credentials";
 import { getEffectiveMaxPeople } from "@/lib/addons";
 
@@ -12,7 +12,7 @@ export async function POST(
 
   const { data: event, error: eventError } = await supabase
     .from("events")
-    .select("id, max_people, status, anti_penetra")
+    .select("id, max_people, status, anti_penetra, invite_mode, ask_age")
     .eq("public_token", params.public_token)
     .maybeSingle();
 
@@ -25,6 +25,11 @@ export async function POST(
   if (event.status !== "active") {
     return apiError("EVENT_CANCELLED", "Este evento não está mais aceitando confirmações.", 409);
   }
+  // Modo lista: só o organizador cria convidados (o trigger
+  // guests_enforce_invite repete a regra no banco).
+  if (event.invite_mode === "list") {
+    return apiError("INVITE_ONLY", "Este evento é só para convidados da lista.", 403);
+  }
 
   const body = await request.json().catch(() => null);
   const parsed = rsvpConfirmSchema.safeParse(body);
@@ -35,6 +40,14 @@ export async function POST(
       parsed.error.issues.map((issue) => issue.message).join("; "),
       400,
     );
+  }
+
+  if (event.ask_age) {
+    const message = missingAgeError([
+      parsed.data.age,
+      ...parsed.data.companions.map((c) => c.age),
+    ]);
+    if (message) return apiError("VALIDATION_ERROR", message, 400);
   }
 
   // Pré-checagem para responder rápido com LIMIT_REACHED. A garantia de
@@ -79,6 +92,7 @@ export async function POST(
         event_id: event.id,
         name: parsed.data.name,
         contact: parsed.data.contact ?? null,
+        age: event.ask_age ? (parsed.data.age ?? null) : null,
         response: "yes" as const,
         guest_token: generateToken(),
       },
@@ -90,6 +104,7 @@ export async function POST(
         main_guest_id: mainGuestId,
         name: companion.name,
         contact: null,
+        age: event.ask_age ? (companion.age ?? null) : null,
         response: "yes" as const,
         guest_token: generateToken(),
       })),

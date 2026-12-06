@@ -300,15 +300,21 @@ o servidor cria uma linha em `credentials` por pessoa (titular + cada
 acompanhante), com um `qr_token` opaco (`nanoid`, 21 chars). O mesmo
 acontece se a resposta for alterada para "sim" depois
 (`PATCH .../response/:guestToken`). Se alguém confirmou antes de o
-organizador ligar o anti-penetra, a credencial é emitida sob demanda na
-primeira vez que a página de credencial é aberta (`ensureCredential` em
+organizador ligar o anti-penetra, a credencial é emitida ao salvar o evento
+com o modo ligado (`backfillCredentials`) e, se faltar, sob demanda na
+página de credencial (`ensureCredential` em
 `apps/app/src/lib/credentials.ts`) — ninguém fica com confirmação mas sem
-ingresso.
+ingresso. O contrário também vale: só quem está confirmado recebe QR
+(trigger `credentials_enforce_confirmed`), e quem desiste ou tem o convite
+cancelado tem o QR revogado na hora.
 
 **2. Credencial do convidado —** `/e/:public_token/credencial/:guestToken`.
-Mostra o QR de cada pessoa do grupo (o QR é renderizado como PNG **no
-servidor**, com o pacote `qrcode` — funciona mesmo sem JavaScript no
-celular do convidado) e um botão para baixar a imagem.
+Mostra o QR de cada pessoa confirmada do grupo (o QR é renderizado como
+PNG **no servidor**, com o pacote `qrcode` — funciona mesmo sem JavaScript
+no celular do convidado), um botão para baixar a imagem e outro para
+imprimir (CSS de impressão: uma credencial por bloco, sem botões). O
+organizador abre a mesma página pelo link "credencial (imprimir)" na lista
+de convidados — é assim que quem não tem celular/WhatsApp recebe o QR.
 
 **3. Link da portaria.** No painel do evento (seção "Controle de acesso"),
 o organizador gera um link temporário
@@ -329,6 +335,18 @@ confiança do link público de RSVP.
 liberado, amarelo = já utilizado, vermelho = inválido ou link
 expirado/revogado), com vibração/beep de feedback e um botão "Próximo" pra
 voltar a escanear.
+
+**Entrada manual (opcional, desligada por padrão).** Com
+`events.allow_manual_checkin` (chave "Permitir entrada manual na portaria"
+no formulário, só com anti-penetra), a portaria ganha a aba "Buscar por
+nome": `GET /api/validate/:linkToken/search?q=` (função
+`checkin_search`: mín. 3 letras, até 5 resultados, só quem tem credencial
+ativa/usada — a portaria nunca recebe a lista inteira) e
+`POST /api/validate/:linkToken/checkin-manual` (função `checkin_manual`:
+consome a **mesma** credencial do QR, atômica, com
+`credentials.checkin_method = 'manual'`). Antes de liberar, a tela pede para
+conferir um documento com foto. O painel e o CSV (coluna `entrada`)
+separam entradas por QR e manuais.
 
 **5. Atomicidade do check-in.** `checkin_credential` é `security definer` e
 faz um único
@@ -613,7 +631,8 @@ pronta; quem dispara ainda é uma pessoa, num clique.
   ambiente separada pra isso, de propósito, pra não duplicar o mecanismo
   de add-ons com um sistema de feature flags paralelo.
 - **Template editável** por evento (`events.whatsapp_message_template`,
-  `PATCH /api/events/:id`). Placeholders `{evento}`, `{data}`, `{link}`
+  `PATCH /api/events/:id`). Placeholders `{evento}`, `{data}`, `{link}`,
+  `{nome}`
   resolvidos em `apps/app/src/lib/whatsapp.ts`
   (`renderWhatsAppTemplate`). Sem template salvo, usa
   `DEFAULT_WHATSAPP_TEMPLATE`.
@@ -631,6 +650,27 @@ pronta; quem dispara ainda é uma pessoa, num clique.
   seu próprio botão "Abrir WhatsApp" já com o link certo — não existe um
   disparo único que manda pra todo mundo de uma vez (isso exigiria a
   WhatsApp Business API, fora do escopo desta fase).
+
+## Convites por lista
+
+Além do link aberto, o evento pode usar **lista de convidados**
+(`events.invite_mode = 'list'`): o organizador cadastra quem vai (um a um
+ou colando `Nome, telefone`), com uma cota de acompanhantes por convite, e
+cada convidado recebe um link pessoal `/c/:guestToken` para confirmar. O
+organizador também confirma, recusa, cancela ou gera link novo no painel —
+para quem não tem WhatsApp. O anti-penetra continua valendo: QR só para
+quem está confirmado, revogado na hora se a pessoa desiste ou o convite é
+cancelado. Regras garantidas no banco (migração
+`20261209000000_invite_list.sql`); especificação e próximas etapas em
+[`docs/convites-por-lista.md`](docs/convites-por-lista.md). O envio pelo
+WhatsApp, no modo lista, continua no add-on `whatsapp` (com `{nome}` e o
+link pessoal); sem ele, o organizador copia o link de cada convite.
+
+Nos dois modos, o evento pode **perguntar a idade** (`events.ask_age`):
+cada pessoa informa a idade na data do evento (não a data de nascimento —
+menos dado pessoal, sobretudo de crianças), e o painel mostra adultos x
+crianças até a idade escolhida (`child_age_limit`, padrão 5) entre os
+confirmados; o CSV ganha as colunas `idade` e `faixa`.
 
 ## Funcionalidades entregues
 
@@ -660,6 +700,9 @@ pronta; quem dispara ainda é uma pessoa, num clique.
   analytics sem cookies.
 - Add-on de convite por WhatsApp: template editável, link individual (QR)
   quando o evento tem anti-penetra, envio em massa manual via `wa.me`.
+- Convites por lista: o organizador cadastra os convidados, cada um
+  confirma por um link pessoal com cota de acompanhantes, e o organizador
+  pode responder no lugar de quem não tem WhatsApp.
 
 Fora de escopo por enquanto: envio automático em massa por WhatsApp (exige
 WhatsApp Business API) e domínio próprio (o add-on `custom_domain` saiu de

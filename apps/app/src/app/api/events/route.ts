@@ -42,6 +42,11 @@ export async function POST(request: Request) {
       image_url: parsed.data.image_url ?? null,
       max_people: parsed.data.max_people,
       anti_penetra: parsed.data.anti_penetra,
+      invite_mode: parsed.data.invite_mode,
+      default_companions: parsed.data.default_companions,
+      allow_manual_checkin: parsed.data.allow_manual_checkin,
+      ask_age: parsed.data.ask_age,
+      child_age_limit: parsed.data.child_age_limit ?? null,
       public_token: generateToken(),
     })
     .select()

@@ -12,6 +12,15 @@ as regras de segurança de lá se aplicam integralmente aqui.
   dashboard com contagem de confirmados/pendentes.
 - RSVP público (`/e/:public_token`) e seus três Route Handlers
   (`/api/rsvp/:public_token`, `.../confirm`, `.../response/:guestToken`).
+- Convites por lista (`events.invite_mode = 'list'`, spec em
+  `docs/convites-por-lista.md`): convite pessoal `/c/:guestToken` e a
+  resposta em `POST /api/rsvp/invite/:guestToken` (públicos, service role,
+  posse pelo `guest_token` do **titular**); rotas do organizador em
+  `/api/events/:id/invites/*` (client autenticado). A resposta, dos dois
+  lados, passa por `respondToInvite` (`src/lib/invites.ts`) → RPC
+  `respond_invite`, que grava titular + acompanhantes numa transação.
+  Em modo lista, `.../confirm` e `.../response/:guestToken` respondem
+  `INVITE_ONLY` — o convidado não cria nome nem troca o nome cadastrado.
 - `noindex, nofollow` global (`layout.tsx` + `robots.ts`) — este app **não
   deve ser indexado**. Se adicionar novas rotas públicas, não remova esse
   bloqueio.
@@ -21,7 +30,7 @@ as regras de segurança de lá se aplicam integralmente aqui.
 | Client | Onde | Autoridade | Uso |
 |---|---|---|---|
 | `getSupabaseServerClient()` (`src/lib/supabase/server.ts`) | Server Components, Server Actions, Route Handlers autenticados | Sujeito a RLS, vinculado à sessão do cookie | Tudo que é do organizador logado (`/dashboard`, `/events/*`, `/api/events/*`) |
-| `createSupabaseServiceClient()` (`@rsvp/db`) | Só nos Route Handlers de `/api/rsvp/*` e na Server Component de `/e/:public_token` | **Bypassa RLS** | Fluxo anônimo de convidado, onde não existe `auth.uid()` |
+| `createSupabaseServiceClient()` (`@rsvp/db`) | Só nos Route Handlers de `/api/rsvp/*` e `/api/validate/*` (portaria, autorizada pelo token do link — só chamam as funções `checkin_*`) e nas Server Components de `/e/:public_token`, `/c/:guestToken` e `/v/:linkToken` | **Bypassa RLS** | Fluxo anônimo de convidado, onde não existe `auth.uid()` |
 | `createSupabaseBrowserClient()` (`src/lib/supabase/browser.ts`) | Client Components | Sujeito a RLS, publishable key | Login OAuth, upload de imagem no `EventForm` |
 
 Regra prática: se você está escrevendo um handler novo e a rota começa com
@@ -44,8 +53,13 @@ organizadores.
   solto, para manter o formato `{ error: { code, message } }` e os códigos
   (`UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION_ERROR`,
   `LIMIT_REACHED`, `PLAN_LIMIT`, `RATE_LIMITED`, `EVENT_CANCELLED`,
+  `INVITE_ONLY`, `INVITE_CANCELLED`, `COMPANION_LIMIT`, `NOT_CONFIRMED`,
   `INTERNAL_ERROR`) consistentes com o que o frontend
   espera.
+- **Credencial só para confirmado.** Não emita QR para quem não está com
+  `response = 'yes'` (ou tem o convite cancelado): o banco recusa
+  (`RS412`, trigger `credentials_enforce_confirmed`) e a página de
+  credencial filtra o grupo antes de chamar `ensureCredential`.
 - **`middleware.ts` é a única linha de proteção de rota por path.** Se
   adicionar uma nova área autenticada, inclua o prefixo em
   `PROTECTED_PATHS` — mas não dependa só disso: páginas Server Component

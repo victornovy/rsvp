@@ -10,10 +10,19 @@ interface RsvpFormProps {
   publicToken: string;
   spotsRemaining: number;
   antiPenetra: boolean;
+  /** O organizador pediu a idade (na data do evento) de cada pessoa. */
+  askAge?: boolean;
 }
 
 interface Companion {
   name: string;
+  age: string;
+}
+
+function parseAge(value: string): number | null {
+  if (value.trim() === "") return null;
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 0 && n <= 120 ? n : null;
 }
 
 interface StoredRsvp {
@@ -36,10 +45,11 @@ const inputClass =
   "mt-1.5 w-full rounded-2xl border border-line bg-card px-4 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-guava";
 const fieldLabel = "block text-xs font-semibold uppercase tracking-wide text-ink-muted";
 
-export function RsvpForm({ publicToken, spotsRemaining, antiPenetra }: RsvpFormProps) {
+export function RsvpForm({ publicToken, spotsRemaining, antiPenetra, askAge = false }: RsvpFormProps) {
   const [stored, setStored] = useState<StoredRsvp | null>(null);
   const [name, setName] = useState("");
   const [contact, setContact] = useState("");
+  const [age, setAge] = useState("");
   const [companions, setCompanions] = useState<Companion[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,12 +66,12 @@ export function RsvpForm({ publicToken, spotsRemaining, antiPenetra }: RsvpFormP
   }, [publicToken]);
 
   function addCompanion() {
-    setCompanions((prev) => [...prev, { name: "" }]);
+    setCompanions((prev) => [...prev, { name: "", age: "" }]);
   }
 
-  function updateCompanion(index: number, value: string) {
+  function updateCompanion(index: number, patch: Partial<Companion>) {
     setCompanions((prev) =>
-      prev.map((companion, i) => (i === index ? { name: value } : companion)),
+      prev.map((companion, i) => (i === index ? { ...companion, ...patch } : companion)),
     );
   }
 
@@ -81,7 +91,10 @@ export function RsvpForm({ publicToken, spotsRemaining, antiPenetra }: RsvpFormP
         body: JSON.stringify({
           name,
           contact: contact || null,
-          companions: companions.filter((c) => c.name.trim().length > 0),
+          age: askAge ? parseAge(age) : null,
+          companions: companions
+            .filter((c) => c.name.trim().length > 0)
+            .map((c) => ({ name: c.name, age: askAge ? parseAge(c.age) : null })),
         }),
       });
 
@@ -221,6 +234,27 @@ export function RsvpForm({ publicToken, spotsRemaining, antiPenetra }: RsvpFormP
               placeholder="Opcional"
             />
           </div>
+          {askAge && (
+            <div>
+              <label className={fieldLabel} htmlFor="rsvp-age">
+                Sua idade
+              </label>
+              <input
+                id="rsvp-age"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={120}
+                required
+                value={age}
+                onChange={(e) => setAge(e.target.value)}
+                className={cn(inputClass, "w-28")}
+              />
+              <p className="mt-1 text-xs text-ink-muted">
+                Na data do evento. O organizador usa para saber quantos adultos e crianças vão.
+              </p>
+            </div>
+          )}
         </div>
 
         <TicketDivider className="my-5" />
@@ -243,10 +277,23 @@ export function RsvpForm({ publicToken, spotsRemaining, antiPenetra }: RsvpFormP
                 <div key={index} className="flex gap-2">
                   <input
                     value={companion.name}
-                    onChange={(e) => updateCompanion(index, e.target.value)}
+                    onChange={(e) => updateCompanion(index, { name: e.target.value })}
                     placeholder="Nome do acompanhante"
                     className={cn(inputClass, "mt-0")}
                   />
+                  {askAge && (
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={120}
+                      value={companion.age}
+                      onChange={(e) => updateCompanion(index, { age: e.target.value })}
+                      placeholder="Idade"
+                      aria-label={`Idade do acompanhante ${index + 1}`}
+                      className={cn(inputClass, "mt-0 w-24 shrink-0 px-3")}
+                    />
+                  )}
                   <button
                     type="button"
                     onClick={() => removeCompanion(index)}
