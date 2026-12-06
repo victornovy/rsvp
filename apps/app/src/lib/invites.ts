@@ -3,6 +3,7 @@ import type { Database, Guest } from "@rsvp/db";
 import { apiError, companionLimitMessage, dbWriteError, internalError } from "@/lib/api-response";
 import { getEffectiveMaxPeople } from "@/lib/addons";
 import { ensureCredential } from "@/lib/credentials";
+import { effectiveCompanionQuota } from "@/lib/companion-quota";
 
 export interface InviteParty {
   /** Idade do titular (opção ask_age); nulo = não informada. */
@@ -15,6 +16,8 @@ interface InviteEvent {
   status: string;
   max_people: number;
   anti_penetra: boolean;
+  invite_mode: string;
+  default_companions: number;
 }
 
 /**
@@ -44,8 +47,9 @@ export async function respondToInvite(
     if (invite.cancelled_at) {
       return apiError("INVITE_CANCELLED", "Este convite foi cancelado pelo organizador.", 410);
     }
-    if (invite.companions_allowed !== null && companionNames.length > invite.companions_allowed) {
-      return apiError("COMPANION_LIMIT", companionLimitMessage(invite.companions_allowed), 422);
+    const quota = effectiveCompanionQuota(invite.companions_allowed, event);
+    if (quota !== null && companionNames.length > quota) {
+      return apiError("COMPANION_LIMIT", companionLimitMessage(quota), 422);
     }
 
     // Quem já está confirmado neste convite não conta duas vezes.

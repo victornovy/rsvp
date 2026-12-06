@@ -7,6 +7,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { CalendarIcon, PinIcon } from "@/components/icons";
 import { AdSlot } from "@/components/AdSlot";
 import { hasActiveAddon } from "@/lib/addons";
+import { effectiveCompanionQuota } from "@/lib/companion-quota";
 
 // Link pessoal de um convidado — nunca deve ser indexado (defesa em
 // profundidade sobre o noindex global).
@@ -37,7 +38,7 @@ export default async function InvitePage({ params }: { params: { guestToken: str
 
   const { data: event } = await supabase
     .from("events")
-    .select("id, title, description, event_date, location, image_url, status, anti_penetra, invite_mode, public_token, ask_age")
+    .select("id, title, description, event_date, location, image_url, status, anti_penetra, invite_mode, default_companions, public_token, ask_age")
     .eq("id", invite.event_id)
     .maybeSingle();
   if (!event || event.invite_mode !== "list") notFound();
@@ -116,7 +117,7 @@ export default async function InvitePage({ params }: { params: { guestToken: str
                 guestToken={invite.guest_token}
                 guestName={invite.name}
                 response={invite.response as "pending" | "yes" | "no"}
-                companionsAllowed={invite.companions_allowed ?? 0}
+                companionsAllowed={effectiveCompanionQuota(invite.companions_allowed, event) ?? 0}
                 initialCompanions={companions ?? []}
                 askAge={event.ask_age}
                 initialAge={invite.age}

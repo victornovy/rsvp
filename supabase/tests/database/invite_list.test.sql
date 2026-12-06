@@ -7,7 +7,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(54);
+select plan(57);
 
 -- fixtures -------------------------------------------------------------------
 
@@ -324,5 +324,29 @@ select ok(
   and not has_function_privilege('authenticated', 'public.checkin_search(text, text)', 'execute'),
   'checkin_manual e checkin_search não são executáveis por anon/authenticated');
 
+-- evento que era aberto e virou lista ------------------------------------------
+-- quem confirmou pelo link aberto não tem cota; vale o padrão do evento
+
+reset role;
+insert into public.events (id, owner_id, title, event_date, public_token, invite_mode, default_companions) values
+  ('20000000-0000-0000-0000-00000000000d', '00000000-0000-0000-0000-0000000000d1', 'Virou lista', now(), 'inv-v', 'open', 1);
+set local role service_role;
+insert into public.guests (id, event_id, name, guest_token, response) values
+  ('40000000-0000-0000-0000-0000000000d1', '20000000-0000-0000-0000-00000000000d', 'Antigo', 'g-antigo', 'yes');
+reset role;
+update public.events set invite_mode = 'list' where id = '20000000-0000-0000-0000-00000000000d';
+set local role service_role;
+
+select is(
+  (select companions_allowed from public.guests where id = '40000000-0000-0000-0000-0000000000d1'),
+  null, 'titular do link aberto continua sem cota gravada');
+select lives_ok(
+  $$ select public.respond_invite('40000000-0000-0000-0000-0000000000d1', 'yes', array['Um']) $$,
+  'leva um acompanhante (padrão do evento = 1)');
+select throws_ok(
+  $$ select public.respond_invite('40000000-0000-0000-0000-0000000000d1', 'yes', array['Um', 'Dois']) $$,
+  'RS422', 'companion limit reached', 'sem cota gravada, em modo lista vale o padrão do evento');
+
+reset role;
 select * from finish();
 rollback;

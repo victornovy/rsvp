@@ -30,6 +30,7 @@ export function InviteActions({
   inviteLink,
   onChanged,
   askAge = false,
+  companionQuota,
 }: {
   eventId: string;
   invite: GuestRow;
@@ -39,6 +40,8 @@ export function InviteActions({
   onChanged: () => void;
   /** O evento pede idade — aqui é opcional (o organizador pode não saber). */
   askAge?: boolean;
+  /** Cota que vale (a do convite ou, sem ela, o padrão do evento). */
+  companionQuota: number;
 }) {
   const toast = useToast();
   const [panel, setPanel] = useState<"confirm" | "edit" | null>(null);
@@ -50,7 +53,7 @@ export function InviteActions({
   const [age, setAge] = useState(invite.age === null ? "" : String(invite.age));
   const [name, setName] = useState(invite.name);
   const [contact, setContact] = useState(invite.contact ?? "");
-  const [quota, setQuota] = useState(invite.companions_allowed ?? 0);
+  const [quota, setQuota] = useState(companionQuota);
   const cancelled = Boolean(invite.cancelled_at);
   const base = `/api/events/${eventId}/invites/${invite.id}`;
 
@@ -189,7 +192,7 @@ export function InviteActions({
           <CompanionFields
             companions={companions}
             onChange={setCompanions}
-            max={invite.companions_allowed ?? 0}
+            max={companionQuota}
             askAge={askAge}
             disabled={busy}
           />

@@ -5,7 +5,7 @@ import { apiError, internalError } from "@/lib/api-response";
 type Loaded =
   | {
       ok: true;
-      event: { id: string; status: string; max_people: number; anti_penetra: boolean; invite_mode: string };
+      event: { id: string; status: string; max_people: number; anti_penetra: boolean; invite_mode: string; default_companions: number };
       invite: Guest;
     }
   | { ok: false; response: Response };
@@ -24,7 +24,7 @@ export async function loadOwnedInvite(
   const [{ data: event, error: eventError }, { data: invite, error: inviteError }] = await Promise.all([
     supabase
       .from("events")
-      .select("id, status, max_people, anti_penetra, invite_mode")
+      .select("id, status, max_people, anti_penetra, invite_mode, default_companions")
       .eq("id", eventId)
       .maybeSingle(),
     supabase

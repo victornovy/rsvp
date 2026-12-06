@@ -15,7 +15,7 @@ pessoa.
 | Tema | Decisão |
 |---|---|
 | Modo do evento | `invite_mode`: `open` (link aberto, como hoje — padrão) ou `list` (lista de convidados). No modo lista, o link aberto não aceita nomes novos. |
-| Acompanhantes | Cota por convite (`companions_allowed`, 0–10), com padrão no evento (`default_companions`). O convidado informa os nomes até a cota. |
+| Acompanhantes | Cota por convite (`companions_allowed`, 0–10), com padrão no evento (`default_companions`). O convidado informa os nomes até a cota. Convite sem cota (quem confirmou pelo link aberto antes de o evento virar lista) usa o padrão do evento. |
 | Resposta pelo organizador | O organizador confirma, recusa ou cancela no painel, por pessoa. `responded_by` registra quem respondeu. |
 | Recusou × cancelado | "Recusou" (`response = 'no'`) o convidado pode desfazer pelo link. "Cancelado" (`cancelled_at`) trava o convite até o organizador reabrir. |
 | Lotação | Conta só confirmados (como hoje). Crianças contam. Organizador não fura a lotação nem o teto do plano. |

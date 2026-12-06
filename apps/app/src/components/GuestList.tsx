@@ -14,6 +14,7 @@ import { SearchIcon } from "@/components/icons";
 import { useToast } from "@/components/ui/Toast";
 import { InviteManager } from "@/components/InviteManager";
 import { InviteActions } from "@/components/InviteActions";
+import { effectiveCompanionQuota } from "@/lib/companion-quota";
 import { inviteUrl } from "@/lib/invite-links";
 import { formatPhone } from "@/lib/phone";
 
@@ -231,7 +232,13 @@ export function GuestList({
                 {listMode && !guest.main_guest_id && guest.response !== "pending" && !guest.cancelled_at && (
                   <p className="text-[11px] text-ink-faint">
                     {guest.responded_by === "organizer" ? "resposta dada por você" : "respondido pelo convidado"}
-                    {guest.companions_allowed ? ` · até ${guest.companions_allowed} acompanhante(s)` : ""}
+                    {(() => {
+                      const quota = effectiveCompanionQuota(guest.companions_allowed, {
+                        invite_mode: inviteMode,
+                        default_companions: defaultCompanions,
+                      });
+                      return quota ? ` · até ${quota} acompanhante(s)` : "";
+                    })()}
                   </p>
                 )}
                 {antiPenetra && publicToken && !guest.main_guest_id && guest.response === "yes" && !guest.cancelled_at && (
@@ -250,6 +257,12 @@ export function GuestList({
                     invite={guest}
                     companions={guest.companions}
                     askAge={askAge}
+                    companionQuota={
+                      effectiveCompanionQuota(guest.companions_allowed, {
+                        invite_mode: inviteMode,
+                        default_companions: defaultCompanions,
+                      }) ?? 0
+                    }
                     inviteLink={inviteUrl(appUrl, guest.guest_token)}
                     onChanged={() => loadGuests()}
                   />

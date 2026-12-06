@@ -36,7 +36,7 @@ export async function POST(request: Request, { params }: { params: { guestToken:
 
   const { data: event, error: eventError } = await supabase
     .from("events")
-    .select("id, status, max_people, anti_penetra, invite_mode, ask_age")
+    .select("id, status, max_people, anti_penetra, invite_mode, default_companions, ask_age")
     .eq("id", invite.event_id)
     .maybeSingle();
   if (eventError) {

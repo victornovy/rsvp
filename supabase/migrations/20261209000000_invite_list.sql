@@ -15,8 +15,10 @@
 --    cria nomes novos — só responde convites existentes.
 -- 2) Cota de acompanhantes: um titular com `companions_allowed` não ganha
 --    mais acompanhantes do que isso (a linha do titular é travada, então dois
---    pedidos simultâneos não passam juntos). Nulo = sem cota (modo aberto).
---    No modo lista, titular criado sem cota herda `events.default_companions`.
+--    pedidos simultâneos não passam juntos). Nulo = sem cota no modo aberto;
+--    no modo lista, nulo vale `events.default_companions` (titular que
+--    confirmou pelo link aberto antes de o evento virar lista), e titular
+--    criado sem cota já nasce com esse padrão.
 -- 3) Convite cancelado (`cancelled_at` no titular): titular e acompanhantes
 --    passam a `response = 'no'` e ninguém do convite volta a confirmar até o
 --    organizador reabrir o convite.
@@ -94,6 +96,7 @@ declare
   v_main      public.guests%rowtype;
   v_cancelled timestamptz;
   v_count     integer;
+  v_quota     integer;
 begin
   -- 6) o fluxo público não mexe na cota nem no cancelamento
   if v_public and tg_op = 'UPDATE'
@@ -134,16 +137,24 @@ begin
       raise exception using errcode = '23514', message = 'a companion cannot have companions';
     end if;
 
-    -- 2) cota de acompanhantes
-    if v_main.companions_allowed is not null
+    -- 2) cota de acompanhantes (sem cota no convite, em modo lista vale o
+    -- padrão do evento)
+    v_quota := v_main.companions_allowed;
+    if v_quota is null then
+      select case when e.invite_mode = 'list' then e.default_companions end
+        into v_quota
+        from public.events e
+       where e.id = new.event_id;
+    end if;
+    if v_quota is not null
        and (tg_op = 'INSERT' or new.main_guest_id is distinct from old.main_guest_id) then
       select count(*) into v_count
         from public.guests g
        where g.main_guest_id = new.main_guest_id
          and g.id <> new.id;
-      if v_count + 1 > v_main.companions_allowed then
+      if v_count + 1 > v_quota then
         raise exception using errcode = 'RS422', message = 'companion limit reached',
-          detail = v_main.companions_allowed::text;
+          detail = v_quota::text;
       end if;
     end if;
     v_cancelled := v_main.cancelled_at;
