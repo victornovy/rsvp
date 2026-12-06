@@ -15,7 +15,7 @@ SaaS de confirmação de presença para eventos. Fases entregues:
   [Painel do organizador](#painel-do-organizador-fase-3) abaixo).
 - **Fase 4 — monetização:** plano free (até 25 pessoas, anti-penetra
   incluso, com anúncios) e add-ons pagos por evento via Mercado Pago
-  (mais convidados, remover anúncios, domínio próprio) — ver
+  (mais convidados, remover anúncios, convite por WhatsApp) — ver
   [Monetização](#monetização-fase-4) abaixo.
 - **Fase 5 — aquisição:** site de marketing completo e indexável (landing,
   preços, blog, SEO técnico, analytics sem cookies) e o add-on de convite
@@ -350,9 +350,11 @@ cobre até 25 pessoas por evento, QR + validação na porta inclusos, e exibe
 anúncios na página pública. O que é pago são **add-ons por evento** — não
 existe assinatura nem plano "premium" que desbloqueie o anti-penetra.
 
-**1. Catálogo.** `packages/pricing` define os add-ons: `scale` (mais
-convidados, em pacotes de 50/100/200/500 pessoas), `remove_ads`,
-`custom_domain` e `whatsapp` (preço fixo cada). Preços em centavos.
+**1. Catálogo.** `packages/pricing` define os add-ons à venda
+(`PURCHASABLE_ADDONS`): `scale` (mais convidados, em pacotes de
+50/100/200/500 pessoas), `remove_ads` e `whatsapp` (R$ 4,99 cada). Preços em
+centavos. `custom_domain` saiu de venda (não há roteamento de domínio) —
+continua no tipo `AddonId` e no banco só para ler compras antigas.
 
 **2. Checkout —** `POST /api/checkout/:eventId`. Autenticado, dono do
 evento (checado via RLS). O client manda só o add-on e o pacote; preço e
@@ -432,8 +434,49 @@ então não atrasa a confirmação de presença.
    - `GET /api/events/:id/billing` devolve add-ons e o histórico de
      pagamentos já notificados (checkouts abandonados não aparecem), via
      RLS.
+   - **Ofertas de remover anúncios e WhatsApp:** `ShareLinkCard` mostra a
+     oferta de tirar anúncios **só depois de copiar o link** (com uma
+     miniatura da página do convidado); `WhatsAppOffer` ocupa a seção do
+     WhatsApp com a prévia da mensagem e o envio travado. Ambas abrem
+     `AddonReviewSheet` antes do pagamento.
 
-Prints das telas em `docs/preview-upsell/`.
+Prints das telas em `docs/preview-upsell/` (vagas) e `docs/preview-addons/` (anúncios e WhatsApp).
+
+**7. Funil de venda —** tabela `funnel_events` (migração
+`20261208000000_funnel_events.sql`). Etapas: `shown`, `clicked`,
+`dismissed` (gravadas pelo client via `POST /api/funnel`, zod + RLS) e
+`checkout_started` (gravada por `POST /api/checkout/:eventId`). Locais
+(`placement`): `copy_link`, `whatsapp_section`, `plan_panel`, `event_form`,
+`capacity_card`. O pagamento **não** é gravado aqui: conversão se mede
+juntando com `payments`/`event_addons`, que só o webhook escreve.
+O organizador só grava em nome próprio (`owner_id` vem do JWT) e em eventos
+dele, não altera nem apaga, e há limite de 60 registros/minuto (`RS429`).
+
+Regras para a oferta não virar incômodo:
+   - nunca abre sozinha: aparece depois de uma ação (copiar o link) ou como
+     conteúdo da própria seção; nada em cima da tela;
+   - `shown` conta uma vez por aba (e o do WhatsApp só quando a seção entra
+     na tela);
+   - "Agora não" grava `dismissed` e a oferta não volta para aquele evento,
+     em nenhum aparelho (a página lê os `dismissed` do evento); a compra
+     continua disponível no Plano do evento;
+   - nada aparece em evento cancelado nem para convidados/portaria.
+
+Conversão por oferta (SQL editor, como `postgres`):
+
+```sql
+select f.addon, f.placement,
+       count(distinct f.event_id) filter (where f.step = 'shown')            as viram,
+       count(distinct f.event_id) filter (where f.step = 'clicked')          as clicaram,
+       count(distinct f.event_id) filter (where f.step = 'checkout_started') as foram_pagar,
+       count(distinct a.event_id)                                            as pagaram
+  from public.funnel_events f
+  left join public.event_addons a
+    on a.event_id = f.event_id and a.addon = f.addon and a.payment_id is not null
+ where f.created_at > now() - interval '30 days'
+ group by 1, 2
+ order by 1, 2;
+```
 
 ## Site de marketing (Fase 5)
 
@@ -533,7 +576,7 @@ pronta; quem dispara ainda é uma pessoa, num clique.
   ações.
 - Monetização: plano free (25 pessoas, anti-penetra grátis, com anúncios) e
   add-ons pagos via Mercado Pago (mais convidados, remover anúncios,
-  domínio próprio, convite por WhatsApp), checkout + webhook idempotente,
+  convite por WhatsApp), checkout + webhook idempotente,
   enforcement do teto, AdSense condicional, e seção de plano/upgrade no
   painel.
 - Site de marketing indexável: landing, preços, blog em markdown com SEO
@@ -543,28 +586,14 @@ pronta; quem dispara ainda é uma pessoa, num clique.
   quando o evento tem anti-penetra, envio em massa manual via `wa.me`.
 
 Fora de escopo por enquanto: envio automático em massa por WhatsApp (exige
-WhatsApp Business API) e o roteamento de fato de um domínio próprio (o
-add-on `custom_domain` já é vendável e fica registrado como ativo, mas a
-configuração de DNS/certificado não está implementada nesta fase).
+WhatsApp Business API) e domínio próprio (o add-on `custom_domain` saiu de
+venda até existir roteamento de DNS/certificado).
 
 ## Limitações conhecidas
 
-- A checagem de lotação no RSVP faz "ler contagem, depois inserir": duas
-  confirmações simultâneas no último lugar disponível podem, em teoria,
-  ambas passar. O check-in na porta (fluxo mais crítico, com consequência
-  física) **não** tem esse problema — é resolvido por um único `update`
-  atômico em `checkin_credential`.
 - Revogar/reemitir uma credencial não notifica o convidado — a página de
   credencial dele simplesmente passa a mostrar o novo estado na próxima
   visita.
-- O retorno do checkout (`/events/:id?status=approved`) não garante que o
-  webhook já processou — o painel faz um único refetch após ~2,5s, sem
-  polling contínuo. Em pagamentos aprovados na hora (cartão) isso quase
-  sempre já é suficiente; em métodos mais lentos (boleto, pix pendente) o
-  organizador pode precisar recarregar a página depois.
-- `custom_domain` é vendável e fica registrado como add-on ativo, mas não
-  existe roteamento de domínio de fato nesta fase — é só o registro da
-  compra, preparado para a implementação de DNS/certificado vir depois.
 - `guests.contact` é texto livre (pode ser e-mail, não só telefone) — o
   botão de WhatsApp extrai dígitos e faz o melhor esforço; se não sobrar
   um número plausível, o link abre o WhatsApp sem destinatário

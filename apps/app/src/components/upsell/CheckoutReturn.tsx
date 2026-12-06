@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
-import { FLAT_ADDON_PRICES, type AddonId } from "@/lib/pricing";
+import { ADDON_LABELS, isPurchasableAddon, type AddonId } from "@/lib/pricing";
 import { startCheckout } from "@/lib/checkout-client";
 import { BILLING_CHANGED_EVENT } from "@/lib/plan-events";
 import { useToast } from "@/components/ui/Toast";
@@ -37,7 +37,7 @@ const RETURN_PARAMS = [
 
 function addonLabel(status: Status) {
   if (status.addon === "scale") return `${status.peopleLimit} vagas`;
-  return FLAT_ADDON_PRICES[status.addon as Exclude<AddonId, "scale">]?.label ?? "add-on";
+  return ADDON_LABELS[status.addon] ?? "add-on";
 }
 
 /**
@@ -109,9 +109,9 @@ export function CheckoutReturn({ eventId }: { eventId: string }) {
   }, [checkoutId, eventId, router]);
 
   async function retry() {
-    if (!status) return;
+    if (!status || !isPurchasableAddon(status.addon)) return;
     setRetrying(true);
-    const result = await startCheckout(eventId, status.addon, status.peopleLimit ?? undefined);
+    const result = await startCheckout(eventId, status.addon, status.peopleLimit ?? undefined, "plan_panel");
     if (!result.ok) {
       setRetrying(false);
       toast.error(result.message);

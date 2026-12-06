@@ -11,7 +11,8 @@ entregue — ver `README.md` para o detalhe de cada fase e o setup:
    validador com rótulo, toasts.
 4. **Monetização** — plano free (25 pessoas, anti-penetra grátis, com
    anúncios) + add-ons por evento via Mercado Pago (`scale`, `remove_ads`,
-   `custom_domain`, `whatsapp`), ativados só pelo webhook.
+   `whatsapp`), ativados só pelo webhook. Funil de venda em
+   `funnel_events` (README, Monetização item 7).
 5. **Aquisição** — site de marketing indexável (landing, preços, blog em
    markdown, SEO técnico, analytics sem cookies) e convite por WhatsApp via
    `wa.me`.
@@ -19,8 +20,8 @@ entregue — ver `README.md` para o detalhe de cada fase e o setup:
 Próximas frentes (validação offline, WhatsApp Business API, B2B/white-label
 etc.) estão em [`docs/BACKLOG.md`](docs/BACKLOG.md) e **não devem ser
 implementadas a menos que explicitamente pedido**. Também fora de escopo por
-ora: roteamento real do `custom_domain` (o add-on é vendido e registrado,
-mas não há DNS/certificado) e envio automático em massa por WhatsApp.
+ora: domínio próprio (`custom_domain` saiu de venda; existe só no tipo e no
+banco para compras antigas) e envio automático em massa por WhatsApp.
 Testes automatizados existem só para o banco (`supabase/tests/`, rodam no
 CI); app e marketing ainda não têm.
 
@@ -186,3 +187,11 @@ depois de qualquer bump.
     Depois de aplicar, confira o Security Advisor (`get_advisors`).
 14. **O anti-penetra é grátis por princípio de produto.** Não coloque QR /
     validação atrás de add-on pago; preços vivem só em `packages/pricing`.
+15. **Ofertas de add-on não podem virar incômodo.** Nunca abrem sozinhas
+    (só depois de uma ação do organizador ou como conteúdo da própria
+    seção), uma por vez, nunca em páginas de convidado/portaria nem em
+    evento cancelado; "Agora não" grava `dismissed` em `funnel_events` e a
+    oferta não volta para aquele evento. Toda oferta nova registra o funil
+    (`shown`/`clicked`/`dismissed` via `trackFunnel`, `checkout_started`
+    no servidor) — novo `placement` entra no `check` da tabela (migração
+    nova) e em `FUNNEL_PLACEMENTS`; `db-integration.sh` falha se divergirem.

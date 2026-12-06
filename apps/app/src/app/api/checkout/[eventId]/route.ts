@@ -122,6 +122,18 @@ export async function POST(
     return internalError("/api/checkout/[eventId]", intentError);
   }
 
+  // Funil: grava pelo client autenticado (RLS de funnel_events); falhar
+  // aqui não impede a compra.
+  const { error: funnelError } = await supabase.from("funnel_events").insert({
+    event_id: event.id,
+    addon: parsed.data.addon,
+    step: "checkout_started",
+    placement: parsed.data.placement ?? "plan_panel",
+  });
+  if (funnelError) {
+    console.error("[checkout] funil:", funnelError.message);
+  }
+
   let initPoint: string;
   try {
     const preference = await createCheckoutPreference({

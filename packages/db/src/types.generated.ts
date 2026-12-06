@@ -202,6 +202,44 @@ export type Database = {
         }
         Relationships: []
       }
+      funnel_events: {
+        Row: {
+          addon: string
+          created_at: string
+          event_id: string | null
+          id: string
+          owner_id: string
+          placement: string
+          step: string
+        }
+        Insert: {
+          addon: string
+          created_at?: string
+          event_id?: string | null
+          id?: string
+          owner_id?: string
+          placement: string
+          step: string
+        }
+        Update: {
+          addon?: string
+          created_at?: string
+          event_id?: string | null
+          id?: string
+          owner_id?: string
+          placement?: string
+          step?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "funnel_events_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       guests: {
         Row: {
           contact: string | null

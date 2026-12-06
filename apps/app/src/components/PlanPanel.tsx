@@ -7,13 +7,17 @@ import { useToast } from "@/components/ui/Toast";
 import {
   SCALE_TIERS,
   FLAT_ADDON_PRICES,
+  ADDON_LABELS,
   formatBRL,
   resolveAddonPrice,
   type AddonId,
+  type PurchasableAddonId,
 } from "@/lib/pricing";
+import { trackFunnel, type FunnelPlacement } from "@/lib/funnel";
 import { CheckoutReviewSheet } from "@/components/upsell/CheckoutReviewSheet";
+import { ADDON_INCLUDES } from "@/components/upsell/AddonReviewSheet";
 import { startCheckout } from "@/lib/checkout-client";
-import { BILLING_CHANGED_EVENT, OPEN_TIERS_EVENT } from "@/lib/plan-events";
+import { BILLING_CHANGED_EVENT, OPEN_TIERS_EVENT, type OpenTiersDetail } from "@/lib/plan-events";
 import type { EventAddon, Payment } from "@rsvp/db";
 
 interface Billing {
@@ -22,7 +26,6 @@ interface Billing {
   peopleCap: number;
   isPaid: boolean;
   adsRemoved: boolean;
-  customDomain: boolean;
   whatsappActive: boolean;
   addons: EventAddon[];
   payments: Payment[];
@@ -41,12 +44,6 @@ function paymentStatusTone(status: string): BadgeTone {
   return "clay";
 }
 
-const ADDON_TITLE: Record<AddonId, string> = {
-  scale: "Mais convidados",
-  remove_ads: FLAT_ADDON_PRICES.remove_ads.label,
-  custom_domain: FLAT_ADDON_PRICES.custom_domain.label,
-  whatsapp: FLAT_ADDON_PRICES.whatsapp.label,
-};
 
 export function PlanPanel({ eventId, eventTitle }: { eventId: string; eventTitle: string }) {
   const toast = useToast();
@@ -54,7 +51,13 @@ export function PlanPanel({ eventId, eventTitle }: { eventId: string; eventTitle
 
   const [billing, setBilling] = useState<Billing | null>(null);
   const [loading, setLoading] = useState(true);
-  const [review, setReview] = useState<{ addon: AddonId; peopleLimit?: number } | null>(null);
+  const [review, setReview] = useState<{
+    addon: PurchasableAddonId;
+    peopleLimit?: number;
+    placement: FunnelPlacement;
+  } | null>(null);
+  // Pacotes abertos pelo cartão de lotação contam como compra vinda dele.
+  const tiersPlacementRef = useRef<FunnelPlacement>("plan_panel");
   const [checkingOut, setCheckingOut] = useState(false);
   const [showTiers, setShowTiers] = useState(false);
 
@@ -72,7 +75,9 @@ export function PlanPanel({ eventId, eventTitle }: { eventId: string; eventTitle
     // Avisos de outros componentes da página: pagamento confirmado
     // (CheckoutReturn) e "Liberar mais vagas" (CapacityCard).
     const onBillingChanged = () => loadBilling();
-    const onOpenTiers = () => {
+    const onOpenTiers = (e: Event) => {
+      const detail = (e as CustomEvent<OpenTiersDetail | undefined>).detail;
+      tiersPlacementRef.current = detail?.placement ?? "plan_panel";
       setShowTiers(true);
       rootRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     };
@@ -85,14 +90,16 @@ export function PlanPanel({ eventId, eventTitle }: { eventId: string; eventTitle
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId]);
 
-  function checkout(addon: AddonId, peopleLimit?: number) {
-    setReview({ addon, peopleLimit });
+  function checkout(addon: PurchasableAddonId, peopleLimit?: number) {
+    const placement = addon === "scale" ? tiersPlacementRef.current : "plan_panel";
+    trackFunnel({ eventId, addon, step: "clicked", placement });
+    setReview({ addon, peopleLimit, placement });
   }
 
   async function confirmCheckout() {
     if (!review) return;
     setCheckingOut(true);
-    const result = await startCheckout(eventId, review.addon, review.peopleLimit);
+    const result = await startCheckout(eventId, review.addon, review.peopleLimit, review.placement);
     if (!result.ok) {
       setCheckingOut(false);
       setReview(null);
@@ -124,7 +131,7 @@ export function PlanPanel({ eventId, eventTitle }: { eventId: string; eventTitle
           />
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="mt-4 grid grid-cols-2 gap-3">
           <div className="rounded-2xl bg-paper p-3.5 text-center">
             <p className="font-mono text-lg font-semibold text-ink">{billing.effectiveMaxPeople}</p>
             <p className="text-[11px] text-ink-muted">
@@ -138,12 +145,6 @@ export function PlanPanel({ eventId, eventTitle }: { eventId: string; eventTitle
             </p>
             <p className="text-[11px] text-ink-muted">Mostra anúncios</p>
           </div>
-          <div className="rounded-2xl bg-paper p-3.5 text-center">
-            <p className="font-mono text-lg font-semibold text-ink">
-              {billing.customDomain ? "Próprio" : "Padrão"}
-            </p>
-            <p className="text-[11px] text-ink-muted">Domínio</p>
-          </div>
         </div>
 
         <p className="mt-3 text-xs text-ink-faint">
@@ -154,7 +155,10 @@ export function PlanPanel({ eventId, eventTitle }: { eventId: string; eventTitle
           <div>
             <button
               type="button"
-              onClick={() => setShowTiers((v) => !v)}
+              onClick={() => {
+                tiersPlacementRef.current = "plan_panel";
+                setShowTiers((v) => !v);
+              }}
               className="text-sm font-semibold text-guava"
             >
               {showTiers ? "Esconder opções" : "Liberar mais convidados →"}
@@ -193,16 +197,6 @@ export function PlanPanel({ eventId, eventTitle }: { eventId: string; eventTitle
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => checkout("custom_domain")}
-              disabled={billing.customDomain || checkingOut}
-            >
-              {billing.customDomain
-                ? "Domínio próprio ativo"
-                : `Domínio próprio · ${formatBRL(FLAT_ADDON_PRICES.custom_domain.amountCents)}`}
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
               onClick={() => checkout("whatsapp")}
               disabled={billing.whatsappActive || checkingOut}
             >
@@ -224,7 +218,7 @@ export function PlanPanel({ eventId, eventTitle }: { eventId: string; eventTitle
               <li key={payment.id} className="flex items-center justify-between gap-3 py-2.5">
                 <div>
                   <p className="text-sm text-ink">
-                    {ADDON_TITLE[payment.addon as AddonId] ?? payment.addon}
+                    {ADDON_LABELS[payment.addon as AddonId] ?? payment.addon}
                   </p>
                   <p className="text-xs text-ink-faint">
                     {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(
@@ -251,7 +245,7 @@ export function PlanPanel({ eventId, eventTitle }: { eventId: string; eventTitle
         <CheckoutReviewSheet
           open
           heading={
-            review.addon === "scale" ? `Liberar ${reviewPrice.peopleLimit} vagas` : ADDON_TITLE[review.addon]
+            review.addon === "scale" ? `Liberar ${reviewPrice.peopleLimit} vagas` : ADDON_LABELS[review.addon]
           }
           rows={[
             { label: "Evento", value: eventTitle },
@@ -266,7 +260,12 @@ export function PlanPanel({ eventId, eventTitle }: { eventId: string; eventTitle
                     ),
                   },
                 ]
-              : []),
+              : [
+                  {
+                    label: "Inclui",
+                    value: <span className="font-normal">{ADDON_INCLUDES[review.addon]}</span>,
+                  },
+                ]),
             {
               label: "Valor",
               value: (

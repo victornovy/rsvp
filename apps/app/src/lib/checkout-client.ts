@@ -1,4 +1,5 @@
-import type { AddonId } from "@/lib/pricing";
+import type { PurchasableAddonId } from "@/lib/pricing";
+import type { FunnelPlacement } from "@/lib/funnel";
 import { isMercadoPagoCheckoutUrl } from "@/lib/checkout-url";
 
 export type StartCheckoutResult = { ok: true } | { ok: false; message: string };
@@ -10,13 +11,14 @@ export type StartCheckoutResult = { ok: true } | { ok: false; message: string };
  */
 export async function startCheckout(
   eventId: string,
-  addon: AddonId,
-  peopleLimit?: number,
+  addon: PurchasableAddonId,
+  peopleLimit: number | undefined,
+  placement: FunnelPlacement,
 ): Promise<StartCheckoutResult> {
   const res = await fetch(`/api/checkout/${eventId}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ addon, people_limit: peopleLimit }),
+    body: JSON.stringify({ addon, people_limit: peopleLimit, placement }),
   }).catch(() => null);
 
   const json = await res?.json().catch(() => null);

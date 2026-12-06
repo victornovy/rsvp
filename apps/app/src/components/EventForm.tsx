@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import type { Event } from "@rsvp/db";
@@ -12,6 +12,7 @@ import { FREE_PEOPLE_LIMIT, SCALE_TIERS, formatBRL } from "@/lib/pricing";
 import { ScaleUpsellCard, recommendedTier } from "@/components/upsell/ScaleUpsellCard";
 import { CheckoutReviewSheet } from "@/components/upsell/CheckoutReviewSheet";
 import { startCheckout } from "@/lib/checkout-client";
+import { trackFunnel, trackShownOnce } from "@/lib/funnel";
 
 interface EventFormProps {
   mode: "create" | "edit";
@@ -73,6 +74,16 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
   const clampPeople = (n: number) =>
     Math.min(100000, Math.max(1, Number.isFinite(n) ? Math.trunc(n) : 1));
   const overCap = maxPeople > maxPeopleCeiling;
+  // Funil: no formulário de criação o evento ainda não existe (event_id nulo).
+  const funnelEventId = event?.id ?? null;
+
+  useEffect(() => {
+    if (overCap) trackShownOnce({ eventId: funnelEventId, addon: "scale", placement: "event_form" });
+  }, [overCap, funnelEventId]);
+
+  function trackFormStep(step: "clicked" | "dismissed") {
+    trackFunnel({ eventId: funnelEventId, addon: "scale", step, placement: "event_form" });
+  }
   const [pickedTier, setPickedTier] = useState<number | null>(null);
   const recommended = overCap ? recommendedTier(peopleCap, maxPeople) : null;
   // Pacote escolhido, se ainda serve para o número pedido; senão o recomendado.
@@ -184,6 +195,7 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
 
     // Pediu mais do que o plano permite: revisão do pagamento antes de tudo.
     if (overCap && !keepFree && selectedTier) {
+      trackFormStep("clicked");
       setReviewOpen(true);
       return;
     }
@@ -202,6 +214,7 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
   /** "Criar com N vagas grátis": salva no teto atual, sem pagamento. */
   function submitKeepingFree(form: HTMLFormElement | null) {
     keepFreeRef.current = true;
+    trackFormStep("dismissed");
     form?.requestSubmit();
   }
 
@@ -218,7 +231,7 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
       return;
     }
 
-    const result = await startCheckout(saved.id, "scale", selectedTier.peopleLimit);
+    const result = await startCheckout(saved.id, "scale", selectedTier.peopleLimit, "event_form");
     if (!result.ok) {
       setCheckingOut(false);
       setReviewOpen(false);
@@ -359,7 +372,10 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
                 desired={maxPeople}
                 selected={selectedTier?.peopleLimit ?? null}
                 onSelect={setPickedTier}
-                onDismiss={() => setMaxPeople(maxPeopleCeiling)}
+                onDismiss={() => {
+                  trackFormStep("dismissed");
+                  setMaxPeople(maxPeopleCeiling);
+                }}
                 isFree={peopleCap <= FREE_PEOPLE_LIMIT}
               />
             </div>

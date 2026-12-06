@@ -2,7 +2,9 @@
 
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
-import { OPEN_TIERS_EVENT } from "@/lib/plan-events";
+import { useEffect } from "react";
+import { OPEN_TIERS_EVENT, type OpenTiersDetail } from "@/lib/plan-events";
+import { trackFunnel, trackShownOnce } from "@/lib/funnel";
 import { upgradeTiers } from "@/components/upsell/ScaleUpsellCard";
 
 interface CapacityCardProps {
@@ -34,6 +36,19 @@ export function CapacityCard({ eventId, confirmed, effectiveMax, peopleCap, acti
   const showNudge = active && (full || nearlyFull) && (belowOwnCap || canBuyMore);
 
   const barTone = full ? "bg-guava" : nearlyFull ? "bg-amber" : "bg-mint";
+  const offersPurchase = showNudge && !belowOwnCap;
+
+  useEffect(() => {
+    if (offersPurchase) trackShownOnce({ eventId, addon: "scale", placement: "capacity_card" });
+  }, [offersPurchase, eventId]);
+
+  function openTiers() {
+    trackFunnel({ eventId, addon: "scale", step: "clicked", placement: "capacity_card" });
+    window.dispatchEvent(
+      new CustomEvent<OpenTiersDetail>(OPEN_TIERS_EVENT, { detail: { placement: "capacity_card" } }),
+    );
+  }
+
   const percent = effectiveMax > 0 ? Math.min(100, (confirmed / effectiveMax) * 100) : 0;
 
   return (
@@ -78,7 +93,7 @@ export function CapacityCard({ eventId, confirmed, effectiveMax, peopleCap, acti
               size="sm"
               variant={full ? "primary" : "secondary"}
               className="mt-3"
-              onClick={() => window.dispatchEvent(new Event(OPEN_TIERS_EVENT))}
+              onClick={openTiers}
             >
               Liberar mais vagas
             </Button>
