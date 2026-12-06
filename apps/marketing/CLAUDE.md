@@ -1,6 +1,6 @@
 # apps/marketing — CLAUDE.md
 
-Landing pública (`dominio.com`), indexável. Nesta fase é um **stub
+Landing pública (`confirmapresenca.com.br`), indexável. Nesta fase é um **stub
 intencional**: uma página estática com CTA para `apps/app/login`. Leia
 também o `CLAUDE.md` da raiz.
 

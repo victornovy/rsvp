@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { CONTACT_EMAIL } from "@rsvp/brand";
 import { buildMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildMetadata({
   title: "Contato",
-  description: "Fale com o rsvp. — dúvidas, parcerias ou suporte.",
+  description: "Fale com o Confirma Presença — dúvidas, parcerias ou suporte.",
   path: "/contato",
   ogEyebrow: "Contato",
 });
@@ -19,10 +20,10 @@ export default function ContactPage() {
       </p>
 
       <a
-        href="mailto:contato@rsvp.app"
+        href={`mailto:${CONTACT_EMAIL}`}
         className="mt-6 inline-flex items-center justify-center rounded-full bg-guava px-6 py-3 text-sm font-semibold text-white transition hover:bg-guava-dark"
       >
-        contato@rsvp.app
+        {CONTACT_EMAIL}
       </a>
     </main>
   );

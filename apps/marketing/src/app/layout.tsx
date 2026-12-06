@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     path: "/",
   }),
   // Sobrescreve o `title` string do buildMetadata por um template, para que
-  // páginas filhas (ex: "Preços") virem "Preços — rsvp." automaticamente.
+  // páginas filhas (ex: "Preços") virem "Preços — Confirma Presença" automaticamente.
   title: {
     default: `${SITE_NAME} — ${SITE_TAGLINE}`,
     template: `%s — ${SITE_NAME}`,

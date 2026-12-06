@@ -14,6 +14,9 @@ importers:
 
   apps/app:
     dependencies:
+      '@rsvp/brand':
+        specifier: workspace:*
+        version: link:../../packages/brand
       '@rsvp/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -78,6 +81,9 @@ importers:
 
   apps/marketing:
     dependencies:
+      '@rsvp/brand':
+        specifier: workspace:*
+        version: link:../../packages/brand
       '@rsvp/pricing':
         specifier: workspace:*
         version: link:../../packages/pricing
@@ -115,6 +121,12 @@ importers:
       tailwindcss:
         specifier: ^3.4.4
         version: 3.4.19
+      typescript:
+        specifier: ^5.5.4
+        version: 5.9.3
+
+  packages/brand:
+    devDependencies:
       typescript:
         specifier: ^5.5.4
         version: 5.9.3

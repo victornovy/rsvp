@@ -1,4 +1,7 @@
-# RSVP
+# Confirma Presença
+
+Marca e domínio: **Confirma Presença** em `confirmapresenca.com.br` (o
+repositório e os pacotes internos continuam `rsvp` / `@rsvp/*`).
 
 SaaS de confirmação de presença para eventos. Fases entregues:
 
@@ -29,10 +32,12 @@ dispara a mensagem manualmente, só que já pronta).
 ## Arquitetura
 
 ```
-/apps/app         → app.seudominio.com  (produto, noindex)
-/apps/marketing   → seudominio.com       (landing, blog e páginas institucionais — indexável)
+/apps/app         → app.confirmapresenca.com.br  (produto, noindex)
+/apps/marketing   → confirmapresenca.com.br       (landing, blog e páginas institucionais — indexável)
 /packages/db      → client Supabase (browser/server/service) + tipos gerados
 /packages/pricing → catálogo de preços dos add-ons, compartilhado entre app e marketing
+/packages/brand   → nome, tagline, domínio, e-mail de contato e geometria do ícone
+/docs/brand       → logo (SVG com texto em contorno), ícone e PNG 180px
 /supabase/migrations → schema SQL, RLS, triggers, storage bucket
 ```
 
@@ -122,7 +127,7 @@ partir do projeto remoto já conectado via `supabase link` (não precisa de
    habilite e cole o Client ID / Client Secret.
 4. Em **Authentication > URL Configuration**, adicione
    `http://localhost:3000/auth/callback` (dev) e a URL de produção do app
-   (`https://app.seudominio.com/auth/callback`) às Redirect URLs.
+   (`https://app.confirmapresenca.com.br/auth/callback`) às Redirect URLs.
 
 ## 4. Variáveis de ambiente
 
@@ -144,7 +149,7 @@ cp apps/marketing/.env.example apps/marketing/.env.local
 | `MERCADOPAGO_WEBHOOK_SECRET` | Assinatura secreta do webhook — **obrigatória**: sem ela o webhook recusa todas as notificações (503) e nenhum add-on é liberado |
 | `NEXT_PUBLIC_ADSENSE_CLIENT` | ID de cliente do AdSense (`ca-pub-...`), nos **dois** apps — deixe em branco para não exibir anúncios (ex: em dev). No marketing, também gera o `/ads.txt` |
 | `NEXT_PUBLIC_ADSENSE_SLOT` | Id de um bloco de anúncio "display" do AdSense, nos dois apps (recomendado; sem ele o bloco vai sem `data-ad-slot`) |
-| `NEXT_PUBLIC_ANALYTICS_ID` | Domínio configurado no Plausible (ex: `seudominio.com`) — só usado em `apps/marketing`; em branco, nenhum script de analytics carrega |
+| `NEXT_PUBLIC_ANALYTICS_ID` | Domínio configurado no Plausible (ex: `confirmapresenca.com.br`) — só usado em `apps/marketing`; em branco, nenhum script de analytics carrega |
 
 ## 5. Rodar localmente
 
@@ -176,6 +181,36 @@ Netlify só falta:
    nunca vão no `netlify.toml`).
 4. Atualize as Redirect URLs no Supabase Auth com o domínio final de
    produção do app.
+
+### Domínio `confirmapresenca.com.br`
+
+O código não tem domínio fixo: links de convite, portaria, OAuth, checkout
+e SEO saem de `NEXT_PUBLIC_APP_URL` / `NEXT_PUBLIC_MARKETING_URL`. Trocar
+ou configurar o domínio é só painel:
+
+1. **DNS (Registro.br):** raiz e `www` → site `apps/marketing` na Netlify;
+   `app` (CNAME) → site `apps/app`. Adicione os domínios em cada site da
+   Netlify (HTTPS automático) e deixe `www` redirecionando para a raiz.
+2. **Netlify, nos dois sites:** `NEXT_PUBLIC_APP_URL=https://app.confirmapresenca.com.br`,
+   `NEXT_PUBLIC_MARKETING_URL=https://confirmapresenca.com.br` e, no
+   marketing, `NEXT_PUBLIC_ANALYTICS_ID=confirmapresenca.com.br`. Faça um
+   novo deploy — `NEXT_PUBLIC_*` entra no build.
+3. **Supabase Auth → URL Configuration:** Site URL
+   `https://app.confirmapresenca.com.br` e
+   `https://app.confirmapresenca.com.br/auth/callback` nas Redirect URLs.
+4. **Google Cloud → tela de consentimento OAuth:** `confirmapresenca.com.br`
+   em domínios autorizados, nome "Confirma Presença", logo
+   (`docs/brand/icon-180.png`) e links de privacidade/termos. A tela de
+   login mostra o domínio `*.supabase.co` a menos que se contrate domínio
+   personalizado no Supabase (opcional, pago).
+5. **Mercado Pago:** `notification_url` e `back_urls` já vêm de
+   `NEXT_PUBLIC_APP_URL` a cada checkout; se houver webhook fixo no painel,
+   aponte para `https://app.confirmapresenca.com.br/api/webhooks/mercadopago`.
+6. **AdSense e Plausible:** cadastre/verifique o novo domínio.
+7. **E-mail:** `contato@confirmapresenca.com.br` (em `packages/brand`) precisa
+   de MX num provedor de e-mail.
+8. **Links já enviados:** se havia convites/QRs com o domínio antigo
+   (`*.netlify.app`), mantenha um redirect 301 para o novo.
 
 O `apps/app/netlify.toml` também envia `X-Robots-Tag: noindex, nofollow` em
 todas as respostas, reforçando o noindex do produto.
@@ -243,7 +278,7 @@ código em produção ainda lê — faça em dois deploys.
    copie o ID de cliente (`ca-pub-...`) para `NEXT_PUBLIC_ADSENSE_CLIENT` e
    crie um bloco de anúncio **Display** (responsivo) para
    `NEXT_PUBLIC_ADSENSE_SLOT` — nos dois sites da Netlify. Depois:
-   - confira `https://seudominio.com/ads.txt` (gerado no build do
+   - confira `https://confirmapresenca.com.br/ads.txt` (gerado no build do
      marketing; vale também para o subdomínio do app);
    - em AdSense → *Privacidade e mensagens*, ative a mensagem de
      consentimento (obrigatória para visitantes do Espaço Econômico
@@ -505,7 +540,7 @@ select f.addon, f.placement,
 ## Site de marketing (Fase 5)
 
 `apps/marketing` é indexável de propósito — o oposto do `apps/app`. Roda em
-`http://localhost:3001` / `seudominio.com`.
+`http://localhost:3001` / `confirmapresenca.com.br`.
 
 **Páginas.** `/` (landing focada no anti-penetra: proposta de valor, 3
 passos de "como funciona", casos de uso, FAQ), `/precos` (comparativo

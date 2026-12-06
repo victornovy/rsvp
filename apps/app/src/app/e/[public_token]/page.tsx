@@ -5,6 +5,7 @@ import { RsvpForm } from "@/components/RsvpForm";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { CalendarIcon, PinIcon } from "@/components/icons";
 import { AdSlot } from "@/components/AdSlot";
+import { BRAND_NAME } from "@rsvp/brand";
 import { getEffectiveMaxPeople, hasActiveAddon } from "@/lib/addons";
 
 // Página pública, mas com token de acesso — nunca deve ser indexada, mesmo
@@ -119,7 +120,7 @@ export default async function PublicEventPage({
           <p className="mt-10 text-center text-xs text-ink-faint">
             Convite criado com{" "}
             <a href={marketingUrl} className="font-medium text-ink-muted hover:text-guava">
-              rsvp.
+              {BRAND_NAME}
             </a>
           </p>
         </div>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Logo } from "@/components/Logo";
 import { ArrowLeftIcon, LogOutIcon } from "@/components/icons";
 
 export function AppHeader({
@@ -16,9 +17,9 @@ export function AppHeader({
         <div className="min-w-0">
           <Link
             href="/dashboard"
-            className="font-display text-base italic tracking-tight text-plum"
+            className="text-base"
           >
-            rsvp.
+            <Logo />
           </Link>
           {backHref ? (
             <Link

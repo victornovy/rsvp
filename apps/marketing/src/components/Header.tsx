@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CtaButton } from "./CtaButton";
+import { Logo } from "./Logo";
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
@@ -14,8 +15,8 @@ export function Header() {
   return (
     <header className="border-b border-line">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
-        <Link href="/" className="font-display text-lg italic text-plum">
-          rsvp.
+        <Link href="/" className="text-base sm:text-lg">
+          <Logo />
         </Link>
 
         <nav className="hidden items-center gap-6 text-sm font-medium text-ink-muted sm:flex">
