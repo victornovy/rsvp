@@ -5,7 +5,7 @@ import { buildMetadata } from "@/lib/seo";
 export const metadata: Metadata = buildMetadata({
   title: "Privacidade",
   description:
-    "Como o rsvp. trata os dados de organizadores e convidados, os cookies de publicidade e os seus direitos pela LGPD.",
+    "Como o Confirma Presença trata os dados de organizadores e convidados, os cookies de publicidade e os seus direitos pela LGPD.",
   path: "/privacidade",
   ogEyebrow: "Privacidade",
 });
@@ -21,8 +21,9 @@ export default function PrivacyPage() {
 
       <div className="prose mt-8">
         <p>
-          Esta página explica quais dados o rsvp. usa, para quê, com quem eles são compartilhados
-          e como você exerce seus direitos pela Lei Geral de Proteção de Dados (LGPD).
+          Esta página explica quais dados o Confirma Presença usa, para quê, com quem eles são
+          compartilhados e como você exerce seus direitos pela Lei Geral de Proteção de Dados
+          (LGPD).
         </p>
 
         <h2>Dados de quem organiza</h2>
@@ -43,8 +44,8 @@ export default function PrivacyPage() {
         <h2>Pagamentos</h2>
         <p>
           Compras de recursos extras são processadas pelo Mercado Pago. Os dados do cartão ou do
-          Pix são informados diretamente ao Mercado Pago — o rsvp. não recebe nem guarda esses
-          dados, só o resultado do pagamento e o valor.
+          Pix são informados diretamente ao Mercado Pago — o Confirma Presença não recebe nem
+          guarda esses dados, só o resultado do pagamento e o valor.
         </p>
 
         <h2>Publicidade e cookies</h2>

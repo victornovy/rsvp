@@ -97,5 +97,5 @@ todo mundo com o convite à mão:
 - **Evite horário de trabalho para eventos pessoais.** Fim de tarde e
   começo da noite costumam funcionar melhor.
 
-Com o convite por WhatsApp do rsvp., a mensagem de cada convidado já vai
+Com o convite por WhatsApp do Confirma Presença, a mensagem de cada convidado já vai
 montada com o link (ou o QR de entrada) dele — você só toca em enviar.
