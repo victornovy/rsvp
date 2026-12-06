@@ -109,6 +109,7 @@ export type Database = {
           created_at: string
           event_id: string
           id: string
+          payment_id: string | null
           people_limit: number | null
           status: string
         }
@@ -117,6 +118,7 @@ export type Database = {
           created_at?: string
           event_id: string
           id?: string
+          payment_id?: string | null
           people_limit?: number | null
           status?: string
         }
@@ -125,10 +127,18 @@ export type Database = {
           created_at?: string
           event_id?: string
           id?: string
+          payment_id?: string | null
           people_limit?: number | null
           status?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "event_addons_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: true
+            referencedRelation: "payments"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "event_addons_event_id_fkey"
             columns: ["event_id"]
@@ -247,9 +257,11 @@ export type Database = {
         Row: {
           addon: string
           amount_cents: number
+          checkout_id: string | null
           created_at: string
           event_id: string
           id: string
+          people_limit: number | null
           provider: string
           provider_payment_id: string | null
           status: string
@@ -257,9 +269,11 @@ export type Database = {
         Insert: {
           addon: string
           amount_cents: number
+          checkout_id?: string | null
           created_at?: string
           event_id: string
           id?: string
+          people_limit?: number | null
           provider?: string
           provider_payment_id?: string | null
           status?: string
@@ -267,14 +281,23 @@ export type Database = {
         Update: {
           addon?: string
           amount_cents?: number
+          checkout_id?: string | null
           created_at?: string
           event_id?: string
           id?: string
+          people_limit?: number | null
           provider?: string
           provider_payment_id?: string | null
           status?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "payments_checkout_id_fkey"
+            columns: ["checkout_id"]
+            isOneToOne: false
+            referencedRelation: "payments"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "payments_event_id_fkey"
             columns: ["event_id"]

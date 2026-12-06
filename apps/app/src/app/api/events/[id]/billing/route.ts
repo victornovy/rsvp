@@ -37,10 +37,13 @@ export async function GET(
         .select("*")
         .eq("event_id", event.id)
         .order("created_at", { ascending: false }),
+      // Só tentativas que o Mercado Pago já notificou: checkouts abertos e
+      // abandonados (intenção sem pagamento) não entram no histórico.
       supabase
         .from("payments")
         .select("*")
         .eq("event_id", event.id)
+        .not("provider_payment_id", "is", null)
         .order("created_at", { ascending: false }),
     ]);
 

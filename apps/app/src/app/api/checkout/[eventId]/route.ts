@@ -4,7 +4,19 @@ import { apiError, apiOk, internalError } from "@/lib/api-response";
 import { checkoutCreateSchema } from "@/lib/validation";
 import { resolveAddonPrice } from "@/lib/pricing";
 import { createCheckoutPreference } from "@/lib/mercadopago";
+import { getPeopleCap, hasActiveAddon } from "@/lib/addons";
 
+/** Checkouts abertos (sem pagamento ainda) por evento numa janela de 10 min. */
+const MAX_OPEN_CHECKOUTS = 5;
+const OPEN_CHECKOUT_WINDOW_MS = 10 * 60 * 1000;
+
+/**
+ * Inicia o pagamento de um add-on.
+ *
+ * Mistura os dois clients de propósito: o autenticado (RLS) prova que o
+ * evento é do usuário e lê o plano atual; o service-role só grava a
+ * intenção em `payments`, que não tem policy de escrita para o dono.
+ */
 export async function POST(
   request: Request,
   { params }: { params: { eventId: string } },
@@ -29,6 +41,7 @@ export async function POST(
     );
   }
 
+  // Preço e pacote saem sempre do catálogo; o client só diz qual quer.
   const price = resolveAddonPrice(parsed.data.addon, parsed.data.people_limit);
   if (!price) {
     return apiError("VALIDATION_ERROR", "Add-on ou opção inválida.", 400);
@@ -48,38 +61,84 @@ export async function POST(
     return apiError("NOT_FOUND", "Evento não encontrado.", 404);
   }
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+  // Não vende o que o evento já tem.
+  try {
+    if (parsed.data.addon === "scale") {
+      const cap = await getPeopleCap(supabase, event.id);
+      if ((price.peopleLimit ?? 0) <= cap) {
+        return apiError("VALIDATION_ERROR", `Este evento já permite até ${cap} pessoas.`, 400);
+      }
+    } else if (await hasActiveAddon(supabase, event.id, parsed.data.addon)) {
+      return apiError("VALIDATION_ERROR", "Este add-on já está ativo neste evento.", 400);
+    }
+  } catch (err) {
+    return internalError("/api/checkout/[eventId]", err);
+  }
+
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+  if (!appUrl) {
+    // Sem URL pública o Mercado Pago não consegue avisar o webhook nem
+    // devolver a pessoa: melhor não cobrar.
+    return internalError("/api/checkout/[eventId]", "NEXT_PUBLIC_APP_URL não configurada");
+  }
+
+  const service = createSupabaseServiceClient();
+
+  // Anti-abuso: limita checkouts abertos (sem pagamento) por evento.
+  const since = new Date(Date.now() - OPEN_CHECKOUT_WINDOW_MS).toISOString();
+  const { count: openCount, error: countError } = await service
+    .from("payments")
+    .select("id", { count: "exact", head: true })
+    .eq("event_id", event.id)
+    .is("provider_payment_id", null)
+    .gte("created_at", since);
+
+  if (countError) {
+    return internalError("/api/checkout/[eventId]", countError);
+  }
+  if ((openCount ?? 0) >= MAX_OPEN_CHECKOUTS) {
+    return apiError(
+      "RATE_LIMITED",
+      "Muitas tentativas de pagamento em pouco tempo. Aguarde alguns minutos e tente de novo.",
+      429,
+    );
+  }
+
+  // Intenção de pagamento: a fonte de verdade de evento/add-on/pacote/valor
+  // para o webhook. `checkout_id = id` marca esta linha como a intenção.
+  const checkoutId = crypto.randomUUID();
+  const { error: intentError } = await service.from("payments").insert({
+    id: checkoutId,
+    checkout_id: checkoutId,
+    event_id: event.id,
+    addon: parsed.data.addon,
+    people_limit: price.peopleLimit,
+    provider: "mercadopago",
+    amount_cents: price.amountCents,
+    status: "pending",
+  });
+
+  if (intentError) {
+    return internalError("/api/checkout/[eventId]", intentError);
+  }
 
   let initPoint: string;
   try {
     const preference = await createCheckoutPreference({
       title: price.title,
       amountCents: price.amountCents,
-      eventId: event.id,
+      checkoutId,
       addon: parsed.data.addon,
-      peopleLimit: price.peopleLimit,
-      returnUrl: `${appUrl}/events/${event.id}`,
+      returnUrl: `${appUrl}/events/${event.id}?checkout=${checkoutId}`,
       notificationUrl: `${appUrl}/api/webhooks/mercadopago`,
     });
     initPoint = preference.initPoint;
   } catch (err) {
     // Erros do SDK do Mercado Pago (ou token ausente) ficam só no log.
     console.error("[checkout] falha ao criar preferência:", err instanceof Error ? err.message : "erro desconhecido");
+    await service.from("payments").update({ status: "rejected" }).eq("id", checkoutId);
     return apiError("INTERNAL_ERROR", "Não foi possível iniciar o pagamento.", 500);
   }
 
-  // Escrita em `payments` só via service role — as policies de RLS da
-  // tabela só permitem SELECT para o dono, nunca INSERT pelo client.
-  // Registro aqui é só de auditoria (a liberação de verdade só acontece
-  // no webhook, com o pagamento confirmado na API do Mercado Pago).
-  const serviceClient = createSupabaseServiceClient();
-  await serviceClient.from("payments").insert({
-    event_id: event.id,
-    addon: parsed.data.addon,
-    provider: "mercadopago",
-    amount_cents: price.amountCents,
-    status: "pending",
-  });
-
-  return apiOk({ init_point: initPoint }, { status: 201 });
+  return apiOk({ init_point: initPoint, checkout_id: checkoutId }, { status: 201 });
 }

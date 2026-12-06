@@ -43,7 +43,8 @@ organizadores.
   (`src/lib/api-response.ts`) — não retorne `NextResponse.json({ message })`
   solto, para manter o formato `{ error: { code, message } }` e os códigos
   (`UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION_ERROR`,
-  `LIMIT_REACHED`, `PLAN_LIMIT`, `EVENT_CANCELLED`, `INTERNAL_ERROR`) consistentes com o que o frontend
+  `LIMIT_REACHED`, `PLAN_LIMIT`, `RATE_LIMITED`, `EVENT_CANCELLED`,
+  `INTERNAL_ERROR`) consistentes com o que o frontend
   espera.
 - **`middleware.ts` é a única linha de proteção de rota por path.** Se
   adicionar uma nova área autenticada, inclua o prefixo em

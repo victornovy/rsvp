@@ -160,14 +160,23 @@ depois de qualquer bump.
     O 25 está duplicado no SQL; `supabase/tests/db-integration.sh` falha no
     CI se os dois divergirem. Mudou essas regras? Atualize os testes.
 12. **Pagamento: nunca confie no payload do webhook.** Add-ons só são
-    ativados em `POST /api/webhooks/mercadopago`, que valida `x-signature`
-    (quando `MERCADOPAGO_WEBHOOK_SECRET` existe) e **sempre** rebusca o
-    pagamento na API do Mercado Pago, usando só essa resposta. A linha
-    `payments` com `status='pending'` criada no checkout é auditoria, não
-    liberação. Idempotência via `payments.provider_payment_id` unique.
-    `event_addons`/`payments` só têm policy de `select` para o dono —
-    escrita é exclusiva da service role. `MERCADOPAGO_ACCESS_TOKEN` segue a
-    mesma regra da service-role key: só servidor.
+    ativados em `POST /api/webhooks/mercadopago`, que exige `x-signature`
+    válida (sem `MERCADOPAGO_WEBHOOK_SECRET` responde 503), **sempre**
+    rebusca o pagamento na API do Mercado Pago e passa só essa resposta a
+    `applyPaymentNotification` (`apps/app/src/lib/payment-notifications.ts`).
+    Evento, add-on, pacote e valor vêm da **intenção** gravada pelo
+    checkout em `payments` (`external_reference` = id dela); só libera se
+    valor e moeda pagos baterem. Idempotência via
+    `payments.provider_payment_id` e `event_addons.payment_id` (ambos
+    únicos); estorno/contestação desativa o add-on do pagamento. O client
+    nunca manda preço — só add-on/pacote — e só é redirecionado para
+    `init_point` em domínio do Mercado Pago (`lib/checkout-url.ts`). A volta
+    do pagamento ignora o `status` da URL e consulta
+    `/api/events/:id/checkout-status`. `event_addons`/`payments` só têm
+    policy de `select` para o dono — escrita é exclusiva da service role
+    (testado em `supabase/tests/database/checkout.test.sql`).
+    `MERCADOPAGO_ACCESS_TOKEN` segue a mesma regra da service-role key: só
+    servidor.
 13. **Funções `security definer`** (ex.: `checkin_credential`) precisam de
     `EXECUTE` revogado e concedido só à `service_role`, para não serem
     chamáveis direto pela API REST do Supabase. **Revogar só de `public`
