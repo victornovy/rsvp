@@ -8,6 +8,9 @@
 #      primeira (trava da linha do evento) e é recusada com RS409.
 #   3. As listas do funil em apps/app/src/lib/funnel.ts (placements e etapas)
 #      cabem nos `check` de public.funnel_events.
+#   4. Dois acompanhantes simultâneos na última vaga da cota de um convite
+#      (modo lista): o segundo espera o primeiro (trava do titular) e é
+#      recusado com RS422.
 #
 # Precisa do banco local no ar (`supabase db start`). Grava fixtures de
 # verdade (commit) e apaga tudo no fim.
@@ -105,3 +108,45 @@ for list in FUNNEL_PLACEMENTS CLIENT_FUNNEL_STEPS; do
   done
 done
 echo "ok 3 - placements e etapas do funil aceitos pelo banco"
+
+# 4) corrida na cota de acompanhantes (modo lista, cota 1) --------------------
+
+LIST_EVENT_ID="30000000-0000-0000-0000-0000000000c2"
+MAIN_ID="40000000-0000-0000-0000-0000000000c2"
+psql_q <<SQL >/dev/null
+insert into public.events (id, owner_id, title, event_date, public_token, max_people, invite_mode)
+  values ('$LIST_EVENT_ID', '$USER_ID', 'race-list', now(), 'race-$LIST_EVENT_ID', 10, 'list');
+insert into public.guests (id, event_id, name, response, guest_token, companions_allowed)
+  values ('$MAIN_ID', '$LIST_EVENT_ID', 'Titular', 'yes', 'race-main', 1);
+SQL
+
+psql_q <<SQL >/dev/null &
+set role service_role;
+begin;
+insert into public.guests (event_id, main_guest_id, name, response, guest_token)
+  values ('$LIST_EVENT_ID', '$MAIN_ID', 'C1', 'yes', 'race-c1');
+select pg_sleep(2);
+commit;
+SQL
+session_a=$!
+
+sleep 0.5
+
+start=$(date +%s%N)
+session_b="$(psql_q <<SQL 2>&1 || true
+set role service_role;
+insert into public.guests (event_id, main_guest_id, name, response, guest_token)
+  values ('$LIST_EVENT_ID', '$MAIN_ID', 'C2', 'yes', 'race-c2');
+SQL
+)"
+waited_ms=$(( ($(date +%s%N) - start) / 1000000 ))
+wait "$session_a"
+
+grep -q "companion limit reached" <<<"$session_b" \
+  || fail "o segundo acompanhante deveria ser recusado; saída: $session_b"
+[ "$waited_ms" -ge 1000 ] \
+  || fail "o segundo acompanhante deveria esperar o primeiro (esperou ${waited_ms}ms)"
+
+companions="$(psql_q -c "select count(*) from public.guests where main_guest_id = '$MAIN_ID'")"
+[ "$companions" = "1" ] || fail "esperava 1 acompanhante, há $companions"
+echo "ok 4 - acompanhantes simultâneos na última vaga da cota: só um entra (o segundo esperou ${waited_ms}ms)"

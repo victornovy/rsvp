@@ -59,6 +59,7 @@ export type Database = {
         Row: {
           checked_in_at: string | null
           checked_in_by: string | null
+          checkin_method: string
           created_at: string
           event_id: string
           guest_id: string
@@ -69,6 +70,7 @@ export type Database = {
         Insert: {
           checked_in_at?: string | null
           checked_in_by?: string | null
+          checkin_method?: string
           created_at?: string
           event_id: string
           guest_id: string
@@ -79,6 +81,7 @@ export type Database = {
         Update: {
           checked_in_at?: string | null
           checked_in_by?: string | null
+          checkin_method?: string
           created_at?: string
           event_id?: string
           guest_id?: string
@@ -150,12 +153,17 @@ export type Database = {
       }
       events: {
         Row: {
+          allow_manual_checkin: boolean
           anti_penetra: boolean
+          ask_age: boolean
+          child_age_limit: number | null
           created_at: string
+          default_companions: number
           description: string | null
           event_date: string
           id: string
           image_url: string | null
+          invite_mode: string
           is_paid: boolean
           location: string | null
           max_people: number
@@ -167,12 +175,17 @@ export type Database = {
           whatsapp_message_template: string | null
         }
         Insert: {
+          allow_manual_checkin?: boolean
           anti_penetra?: boolean
+          ask_age?: boolean
+          child_age_limit?: number | null
           created_at?: string
+          default_companions?: number
           description?: string | null
           event_date: string
           id?: string
           image_url?: string | null
+          invite_mode?: string
           is_paid?: boolean
           location?: string | null
           max_people?: number
@@ -184,12 +197,17 @@ export type Database = {
           whatsapp_message_template?: string | null
         }
         Update: {
+          allow_manual_checkin?: boolean
           anti_penetra?: boolean
+          ask_age?: boolean
+          child_age_limit?: number | null
           created_at?: string
+          default_companions?: number
           description?: string | null
           event_date?: string
           id?: string
           image_url?: string | null
+          invite_mode?: string
           is_paid?: boolean
           location?: string | null
           max_people?: number
@@ -242,6 +260,9 @@ export type Database = {
       }
       guests: {
         Row: {
+          age: number | null
+          cancelled_at: string | null
+          companions_allowed: number | null
           contact: string | null
           created_at: string
           event_id: string
@@ -249,10 +270,14 @@ export type Database = {
           id: string
           main_guest_id: string | null
           name: string
+          responded_by: string | null
           response: string
           updated_at: string
         }
         Insert: {
+          age?: number | null
+          cancelled_at?: string | null
+          companions_allowed?: number | null
           contact?: string | null
           created_at?: string
           event_id: string
@@ -260,10 +285,14 @@ export type Database = {
           id?: string
           main_guest_id?: string | null
           name: string
+          responded_by?: string | null
           response?: string
           updated_at?: string
         }
         Update: {
+          age?: number | null
+          cancelled_at?: string | null
+          companions_allowed?: number | null
           contact?: string | null
           created_at?: string
           event_id?: string
@@ -271,6 +300,7 @@ export type Database = {
           id?: string
           main_guest_id?: string | null
           name?: string
+          responded_by?: string | null
           response?: string
           updated_at?: string
         }
@@ -352,6 +382,14 @@ export type Database = {
     Functions: {
       checkin_credential: {
         Args: { p_link_token: string; p_qr_token: string }
+        Returns: Json
+      }
+      checkin_manual: {
+        Args: { p_guest_id: string; p_link_token: string }
+        Returns: Json
+      }
+      checkin_search: {
+        Args: { p_link_token: string; p_query: string }
         Returns: Json
       }
     }

@@ -164,6 +164,15 @@ depois de qualquer bump.
     `events.max_people` sozinho como limite — use `getEffectiveMaxPeople`.
     O 25 está duplicado no SQL; `supabase/tests/db-integration.sh` falha no
     CI se os dois divergirem. Mudou essas regras? Atualize os testes.
+    **Convites por lista** (migração `20261209000000_invite_list.sql`, spec
+    em [`docs/convites-por-lista.md`](docs/convites-por-lista.md)): o trigger
+    `guests_enforce_invite` impede o fluxo público de criar titular em evento
+    `invite_mode = 'list'` (`RS403`), aplica a cota de acompanhantes
+    (`RS422`, trava o titular), bloqueia confirmação em convite cancelado
+    (`RS410`) e preenche `responded_by`; `guests_after_change` revoga o QR
+    ativo de quem deixa de estar confirmado. Entrada manual na portaria só
+    via `checkin_manual`/`checkin_search` (service role, opção
+    `allow_manual_checkin`).
 12. **Pagamento: nunca confie no payload do webhook.** Add-ons só são
     ativados em `POST /api/webhooks/mercadopago`, que exige `x-signature`
     válida (sem `MERCADOPAGO_WEBHOOK_SECRET` responde 503), **sempre**

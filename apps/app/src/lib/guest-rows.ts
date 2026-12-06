@@ -34,7 +34,7 @@ export async function fetchGuestRows(
 ): Promise<GuestRow[]> {
   let query = supabase
     .from("guests")
-    .select("*, credentials(id, event_id, guest_id, status, checked_in_at, checked_in_by, qr_token, created_at)")
+    .select("*, credentials(id, event_id, guest_id, status, checked_in_at, checked_in_by, checkin_method, qr_token, created_at)")
     .eq("event_id", eventId)
     .order("created_at", { ascending: true });
 
