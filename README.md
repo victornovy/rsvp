@@ -613,7 +613,8 @@ pronta; quem dispara ainda é uma pessoa, num clique.
   ambiente separada pra isso, de propósito, pra não duplicar o mecanismo
   de add-ons com um sistema de feature flags paralelo.
 - **Template editável** por evento (`events.whatsapp_message_template`,
-  `PATCH /api/events/:id`). Placeholders `{evento}`, `{data}`, `{link}`
+  `PATCH /api/events/:id`). Placeholders `{evento}`, `{data}`, `{link}`,
+  `{nome}`
   resolvidos em `apps/app/src/lib/whatsapp.ts`
   (`renderWhatsAppTemplate`). Sem template salvo, usa
   `DEFAULT_WHATSAPP_TEMPLATE`.
@@ -631,6 +632,21 @@ pronta; quem dispara ainda é uma pessoa, num clique.
   seu próprio botão "Abrir WhatsApp" já com o link certo — não existe um
   disparo único que manda pra todo mundo de uma vez (isso exigiria a
   WhatsApp Business API, fora do escopo desta fase).
+
+## Convites por lista
+
+Além do link aberto, o evento pode usar **lista de convidados**
+(`events.invite_mode = 'list'`): o organizador cadastra quem vai (um a um
+ou colando `Nome, telefone`), com uma cota de acompanhantes por convite, e
+cada convidado recebe um link pessoal `/c/:guestToken` para confirmar. O
+organizador também confirma, recusa, cancela ou gera link novo no painel —
+para quem não tem WhatsApp. O anti-penetra continua valendo: QR só para
+quem está confirmado, revogado na hora se a pessoa desiste ou o convite é
+cancelado. Regras garantidas no banco (migração
+`20261209000000_invite_list.sql`); especificação e próximas etapas em
+[`docs/convites-por-lista.md`](docs/convites-por-lista.md). O envio pelo
+WhatsApp, no modo lista, continua no add-on `whatsapp` (com `{nome}` e o
+link pessoal); sem ele, o organizador copia o link de cada convite.
 
 ## Funcionalidades entregues
 
@@ -660,6 +676,9 @@ pronta; quem dispara ainda é uma pessoa, num clique.
   analytics sem cookies.
 - Add-on de convite por WhatsApp: template editável, link individual (QR)
   quando o evento tem anti-penetra, envio em massa manual via `wa.me`.
+- Convites por lista: o organizador cadastra os convidados, cada um
+  confirma por um link pessoal com cota de acompanhantes, e o organizador
+  pode responder no lugar de quem não tem WhatsApp.
 
 Fora de escopo por enquanto: envio automático em massa por WhatsApp (exige
 WhatsApp Business API) e domínio próprio (o add-on `custom_domain` saiu de

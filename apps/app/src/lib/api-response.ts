@@ -9,6 +9,10 @@ export type ApiErrorCode =
   | "PLAN_LIMIT"
   | "RATE_LIMITED"
   | "EVENT_CANCELLED"
+  | "INVITE_ONLY"
+  | "INVITE_CANCELLED"
+  | "COMPANION_LIMIT"
+  | "NOT_CONFIRMED"
   | "INTERNAL_ERROR";
 
 export function apiError(code: ApiErrorCode, message: string, status: number) {
@@ -34,12 +38,19 @@ export function internalError(context: string, err: unknown) {
 }
 
 /**
- * SQLSTATEs dos triggers e grants por coluna da migração
- * 20261206000000_enforce_people_limit.sql.
+ * SQLSTATEs dos triggers e grants por coluna das migrações
+ * 20261206000000_enforce_people_limit.sql e 20261209000000_invite_list.sql.
  */
 export const DB_ERROR = {
   PLAN_LIMIT: "RS402",
   CAPACITY_REACHED: "RS409",
+  INVITE_ONLY: "RS403",
+  INVITE_CANCELLED: "RS410",
+  NOT_CONFIRMED: "RS412",
+  COMPANION_LIMIT: "RS422",
+  // Padrão do Postgres para "nenhuma linha" (respond_invite: convite não
+  // encontrado ou de outro organizador).
+  NO_DATA_FOUND: "P0002",
   // Padrão do Postgres: coluna/tabela sem permissão de escrita (grants por
   // coluna em events, mesma migração).
   INSUFFICIENT_PRIVILEGE: "42501",
@@ -51,6 +62,11 @@ export function hasDbErrorCode(err: unknown, code: string): boolean {
 
 export function planLimitMessage(cap: number) {
   return `O plano atual deste evento permite até ${cap} pessoas. Para liberar mais, adicione convidados no painel "Plano do evento".`;
+}
+
+export function companionLimitMessage(allowed: number) {
+  if (allowed === 0) return "Este convite não inclui acompanhantes.";
+  return `Este convite permite até ${allowed} acompanhante${allowed === 1 ? "" : "s"}.`;
 }
 
 export function planLimitError(cap: number) {
@@ -78,6 +94,28 @@ export function dbWriteError(context: string, err: unknown) {
         : "O máximo de pessoas está acima do plano deste evento.",
       402,
     );
+  }
+  if (hasDbErrorCode(err, DB_ERROR.INVITE_ONLY)) {
+    return apiError("INVITE_ONLY", "Este evento é só para convidados da lista.", 403);
+  }
+  if (hasDbErrorCode(err, DB_ERROR.INVITE_CANCELLED)) {
+    return apiError("INVITE_CANCELLED", "Este convite foi cancelado pelo organizador.", 410);
+  }
+  if (hasDbErrorCode(err, DB_ERROR.COMPANION_LIMIT)) {
+    const detail = Number((err as { details?: unknown }).details);
+    return apiError(
+      "COMPANION_LIMIT",
+      Number.isFinite(detail)
+        ? companionLimitMessage(detail)
+        : "Há mais acompanhantes do que este convite permite.",
+      422,
+    );
+  }
+  if (hasDbErrorCode(err, DB_ERROR.NOT_CONFIRMED)) {
+    return apiError("NOT_CONFIRMED", "Esta pessoa não está com presença confirmada.", 409);
+  }
+  if (hasDbErrorCode(err, DB_ERROR.NO_DATA_FOUND)) {
+    return apiError("NOT_FOUND", "Convite não encontrado.", 404);
   }
   if (hasDbErrorCode(err, DB_ERROR.INSUFFICIENT_PRIVILEGE)) {
     return apiError("FORBIDDEN", "Operação não permitida.", 403);

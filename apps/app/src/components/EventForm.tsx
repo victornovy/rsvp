@@ -37,6 +37,19 @@ const fieldLabel = "block text-xs font-semibold uppercase tracking-wide text-ink
 const inputClass =
   "mt-1.5 w-full rounded-2xl border border-line bg-card px-4 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-guava";
 
+const INVITE_MODES = [
+  {
+    value: "open" as const,
+    label: "Link aberto",
+    description: "Você compartilha um link e cada convidado informa o próprio nome.",
+  },
+  {
+    value: "list" as const,
+    label: "Lista de convidados",
+    description: "Você cadastra quem vai e cada um recebe um link pessoal para confirmar.",
+  },
+];
+
 function FormSection({
   eyebrow,
   title,
@@ -97,6 +110,10 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
   const [checkingOut, setCheckingOut] = useState(false);
   const keepFreeRef = useRef(false);
   const [antiPenetra, setAntiPenetra] = useState(event?.anti_penetra ?? false);
+  const [inviteMode, setInviteMode] = useState<"open" | "list">(
+    event?.invite_mode === "list" ? "list" : "open",
+  );
+  const [defaultCompanions, setDefaultCompanions] = useState(event?.default_companions ?? 0);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(event?.image_url ?? null);
   const [submitting, setSubmitting] = useState(false);
@@ -155,6 +172,8 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
         image_url: imageUrl,
         max_people: maxPeopleToSave,
         anti_penetra: antiPenetra,
+        invite_mode: inviteMode,
+        default_companions: defaultCompanions,
       };
 
       const url = mode === "create" ? "/api/events" : `/api/events/${event!.id}`;
@@ -387,6 +406,64 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
             </p>
           )}
         </div>
+
+        <fieldset>
+          <legend className={fieldLabel}>Como os convidados confirmam?</legend>
+          <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
+            {INVITE_MODES.map((option) => (
+              <label
+                key={option.value}
+                className={`flex cursor-pointer flex-col rounded-2xl border p-4 transition ${
+                  inviteMode === option.value
+                    ? "border-guava bg-guava-light"
+                    : "border-line bg-card hover:border-ink/20"
+                }`}
+              >
+                <span className="flex items-center gap-2 text-sm font-medium text-ink">
+                  <input
+                    type="radio"
+                    name="invite_mode"
+                    value={option.value}
+                    checked={inviteMode === option.value}
+                    onChange={() => setInviteMode(option.value)}
+                    className="accent-guava"
+                  />
+                  {option.label}
+                </span>
+                <span className="mt-1 text-xs text-ink-muted">{option.description}</span>
+              </label>
+            ))}
+          </div>
+          {mode === "edit" && event?.invite_mode !== inviteMode && (
+            <p className="mt-1.5 text-xs text-amber">
+              {inviteMode === "list"
+                ? "Quem já confirmou continua confirmado. Novas confirmações só pelos convites que você cadastrar."
+                : "Os convites cadastrados continuam valendo, e o link do evento volta a aceitar qualquer pessoa."}
+            </p>
+          )}
+        </fieldset>
+
+        {inviteMode === "list" && (
+          <div>
+            <label htmlFor="default_companions" className={fieldLabel}>
+              Acompanhantes por convite
+            </label>
+            <input
+              id="default_companions"
+              type="number"
+              min={0}
+              max={10}
+              value={defaultCompanions}
+              onChange={(e) =>
+                setDefaultCompanions(Math.min(10, Math.max(0, Math.trunc(Number(e.target.value) || 0))))
+              }
+              className={inputClass}
+            />
+            <p className="mt-1.5 text-xs text-ink-muted">
+              Padrão para os novos convites. Dá para mudar convite a convite depois.
+            </p>
+          </div>
+        )}
 
         <Switch
           checked={antiPenetra}

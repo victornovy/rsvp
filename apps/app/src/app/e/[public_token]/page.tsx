@@ -31,7 +31,7 @@ export default async function PublicEventPage({
   const { data: event } = await supabase
     .from("events")
     .select(
-      "id, title, description, event_date, location, image_url, max_people, status, anti_penetra",
+      "id, title, description, event_date, location, image_url, max_people, status, anti_penetra, invite_mode",
     )
     .eq("public_token", params.public_token)
     .maybeSingle();
@@ -105,6 +105,11 @@ export default async function PublicEventPage({
               <div className="rounded-card border border-clay/30 bg-clay-light px-5 py-4 text-sm text-clay">
                 Este evento foi cancelado pelo organizador. Confirmações não estão mais sendo
                 aceitas.
+              </div>
+            ) : event.invite_mode === "list" ? (
+              <div className="rounded-card border border-line bg-card px-5 py-4 text-sm text-ink-muted">
+                Este evento é só para convidados. Para confirmar presença, use o link pessoal que
+                você recebeu do organizador.
               </div>
             ) : (
               <RsvpForm

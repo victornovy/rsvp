@@ -392,6 +392,10 @@ export type Database = {
         Args: { p_link_token: string; p_query: string }
         Returns: Json
       }
+      respond_invite: {
+        Args: { p_companions?: string[]; p_guest_id: string; p_response: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

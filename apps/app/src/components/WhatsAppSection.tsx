@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import type { GuestRow } from "@/lib/guest-rows";
-import { DEFAULT_WHATSAPP_TEMPLATE, renderWhatsAppTemplate, buildWhatsAppUrl } from "@/lib/whatsapp";
+import { defaultWhatsAppTemplate, renderWhatsAppTemplate, buildWhatsAppUrl } from "@/lib/whatsapp";
+import { inviteUrl } from "@/lib/invite-links";
+import { formatPhone } from "@/lib/phone";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { WhatsAppOffer } from "@/components/upsell/WhatsAppOffer";
@@ -14,6 +16,8 @@ interface WhatsAppSectionProps {
   publicToken: string;
   appUrl: string;
   antiPenetra: boolean;
+  /** Modo lista: cada convite vai com o link pessoal (`/c/:guestToken`). */
+  inviteMode: string;
   initialTemplate: string | null;
   active: boolean;
   /** Evento ativo: só então o add-on é oferecido. */
@@ -35,13 +39,15 @@ export function WhatsAppSection({
   publicToken,
   appUrl,
   antiPenetra,
+  inviteMode,
   initialTemplate,
   active,
   eventActive,
   offerDismissed,
 }: WhatsAppSectionProps) {
   const toast = useToast();
-  const [template, setTemplate] = useState(initialTemplate ?? DEFAULT_WHATSAPP_TEMPLATE);
+  const [template, setTemplate] = useState(initialTemplate ?? defaultWhatsAppTemplate(inviteMode))
+  const listMode = inviteMode === "list";;
   const [saving, setSaving] = useState(false);
   const [guests, setGuests] = useState<GuestRow[] | null>(null);
 
@@ -79,7 +85,9 @@ export function WhatsAppSection({
         previewMessage={renderWhatsAppTemplate(template, {
           evento: eventTitle,
           data: formatEventDate(eventDateIso),
-          link: `${appUrl}/e/${publicToken}`,
+          // Prévia: no modo lista cada convidado recebe o próprio link.
+          link: listMode ? inviteUrl(appUrl, "…") : `${appUrl}/e/${publicToken}`,
+          nome: listMode ? "Maria" : "",
         })}
         guests={guests}
         initiallyDismissed={offerDismissed}
@@ -95,9 +103,13 @@ export function WhatsAppSection({
     );
   }
 
-  const guestsWithContact = (guests ?? []).filter((g) => g.contact);
+  // Modo lista: um envio por convite (titular), e nunca para convite cancelado.
+  const guestsWithContact = (guests ?? []).filter((g) =>
+    listMode ? g.contact && !g.main_guest_id && !g.cancelled_at : g.contact,
+  );
 
   function linkFor(guest: GuestRow) {
+    if (listMode) return inviteUrl(appUrl, guest.guest_token);
     const individual = antiPenetra && guest.response === "yes";
     return individual
       ? `${appUrl}/e/${publicToken}/credencial/${guest.guest_token}`
@@ -109,6 +121,7 @@ export function WhatsAppSection({
       evento: eventTitle,
       data: formatEventDate(eventDateIso),
       link: linkFor(guest),
+      nome: guest.name,
     });
   }
 
@@ -126,8 +139,10 @@ export function WhatsAppSection({
         />
         <p className="mt-1.5 text-xs text-ink-faint">
           Placeholders disponíveis: <code>{"{evento}"}</code>, <code>{"{data}"}</code>,{" "}
-          <code>{"{link}"}</code>. Se o evento tem anti-penetra, convidados já confirmados
-          recebem o link da própria credencial (QR individual) em vez do link geral.
+          <code>{"{link}"}</code>, <code>{"{nome}"}</code>.{" "}
+          {listMode
+            ? "Cada convidado recebe o próprio link pessoal — por ele confirma e, se houver QR, vê a credencial."
+            : "Se o evento tem anti-penetra, convidados já confirmados recebem o link da própria credencial (QR individual) em vez do link geral."}
         </p>
         <Button size="sm" variant="secondary" onClick={saveTemplate} disabled={saving} className="mt-3">
           {saving ? "Salvando…" : "Salvar mensagem"}
@@ -151,7 +166,7 @@ export function WhatsAppSection({
               <li key={guest.id} className="flex items-center justify-between gap-3 py-2.5">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-ink">{guest.name}</p>
-                  <p className="truncate text-xs text-ink-muted">{guest.contact}</p>
+                  <p className="truncate text-xs text-ink-muted">{formatPhone(guest.contact ?? "")}</p>
                 </div>
                 <a
                   href={buildWhatsAppUrl(guest.contact, messageFor(guest))}

@@ -12,7 +12,7 @@ export async function PATCH(
 
   const { data: event, error: eventError } = await supabase
     .from("events")
-    .select("id, max_people, status, anti_penetra")
+    .select("id, max_people, status, anti_penetra, invite_mode")
     .eq("public_token", params.public_token)
     .maybeSingle();
 
@@ -21,6 +21,12 @@ export async function PATCH(
   }
   if (!event) {
     return apiError("NOT_FOUND", "Evento não encontrado.", 404);
+  }
+  // Modo lista: o convidado responde pelo link pessoal
+  // (/api/rsvp/invite/:guestToken), que não deixa trocar o nome cadastrado
+  // pelo organizador.
+  if (event.invite_mode === "list") {
+    return apiError("INVITE_ONLY", "Responda pelo link pessoal do seu convite.", 403);
   }
 
   const { data: guest, error: guestError } = await supabase

@@ -115,6 +115,7 @@ export default async function EventDetailPage({
   ]);
   const dismissed = new Set((dismissals ?? []).map((d) => d.addon));
   const eventActive = event.status === "active";
+  const listMode = event.invite_mode === "list";
 
   return (
     <>
@@ -164,12 +165,20 @@ export default async function EventDetailPage({
 
             <TicketDivider className="my-5" />
 
-            <ShareLinkCard
-              eventId={event.id}
-              eventTitle={event.title}
-              url={publicUrl}
-              offerRemoveAds={eventActive && !adsRemoved && !dismissed.has("remove_ads")}
-            />
+            {listMode ? (
+              <p className="rounded-2xl bg-paper px-3.5 py-2.5 text-xs leading-relaxed text-ink-muted">
+                <strong className="font-semibold text-ink">Lista de convidados:</strong> cada pessoa
+                cadastrada em Convidados recebe um link pessoal para confirmar. O link geral do
+                evento não aceita nomes novos.
+              </p>
+            ) : (
+              <ShareLinkCard
+                eventId={event.id}
+                eventTitle={event.title}
+                url={publicUrl}
+                offerRemoveAds={eventActive && !adsRemoved && !dismissed.has("remove_ads")}
+              />
+            )}
 
             <div className="mt-5 flex gap-3">
               <Button href={`/events/${event.id}/edit`} variant="secondary">
@@ -228,7 +237,14 @@ export default async function EventDetailPage({
             <h2 className="font-display text-lg text-ink">Convidados</h2>
             <ExportCsvButton eventId={event.id} />
           </div>
-          <GuestList eventId={event.id} antiPenetra={event.anti_penetra} />
+          <GuestList
+            eventId={event.id}
+            antiPenetra={event.anti_penetra}
+            inviteMode={event.invite_mode}
+            appUrl={appUrl}
+            defaultCompanions={event.default_companions}
+            eventActive={eventActive}
+          />
         </section>
 
         <section className="mt-8">
@@ -240,6 +256,7 @@ export default async function EventDetailPage({
             publicToken={event.public_token}
             appUrl={appUrl}
             antiPenetra={event.anti_penetra}
+            inviteMode={event.invite_mode}
             initialTemplate={event.whatsapp_message_template}
             active={whatsappActive}
             eventActive={eventActive}

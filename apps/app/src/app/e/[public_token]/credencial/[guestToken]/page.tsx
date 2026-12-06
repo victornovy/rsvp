@@ -12,8 +12,25 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false, nocache: true },
 };
 
-async function loadParty(titular: Guest, allGuests: Guest[]) {
-  return [titular, ...allGuests.filter((g) => g.main_guest_id === titular.id)];
+/**
+ * Quem do convite recebe QR: só quem está confirmado, e nada se o convite
+ * foi cancelado. Quem desistiu não pode ganhar QR novo só de abrir esta
+ * página (o banco também recusa — trigger credentials_enforce_confirmed).
+ */
+function confirmedParty(titular: Guest, allGuests: Guest[]) {
+  if (titular.cancelled_at) return [];
+  return [titular, ...allGuests.filter((g) => g.main_guest_id === titular.id)].filter(
+    (person) => person.response === "yes",
+  );
+}
+
+function NoCredential({ title, message }: { title: string; message: string }) {
+  return (
+    <main className="mx-auto flex min-h-screen max-w-lg flex-col items-center justify-center gap-2 px-4 text-center">
+      <p className="font-display text-xl text-ink">{title}</p>
+      <p className="text-sm text-ink-muted">{message}</p>
+    </main>
+  );
 }
 
 export default async function CredentialPage({
@@ -59,16 +76,23 @@ export default async function CredentialPage({
     .select("*")
     .eq("event_id", event.id);
 
-  const party = await loadParty(titular, eventGuests ?? []);
+  const party = confirmedParty(titular, eventGuests ?? []);
+
+  if (party.length === 0) {
+    return (
+      <NoCredential
+        title="Presença não confirmada"
+        message={`Não há credencial ativa para este convite de ${event.title}. Se você vai, confirme sua presença pelo link do convite.`}
+      />
+    );
+  }
 
   if (!event.anti_penetra) {
     return (
-      <main className="mx-auto flex min-h-screen max-w-lg flex-col items-center justify-center gap-2 px-4 text-center">
-        <p className="font-display text-xl text-ink">Sem credencial para este evento</p>
-        <p className="text-sm text-ink-muted">
-          {event.title} não usa controle de acesso por QR — sua presença já está confirmada.
-        </p>
-      </main>
+      <NoCredential
+        title="Sem credencial para este evento"
+        message={`${event.title} não usa controle de acesso por QR — sua presença já está confirmada.`}
+      />
     );
   }
 
@@ -94,10 +118,10 @@ export default async function CredentialPage({
         </p>
       </div>
 
-      {people.map(({ person, credential, qrDataUrl }, index) => (
+      {people.map(({ person, credential, qrDataUrl }) => (
         <TicketCard key={person.id} notchTop={40} className="p-6 text-center">
           <p className="font-mono text-[11px] uppercase tracking-widest text-ink-faint">
-            {index === 0 ? "Titular" : "Acompanhante"}
+            {person.main_guest_id ? "Acompanhante" : "Titular"}
           </p>
           <p className="mt-1 font-display text-lg text-ink">{person.name}</p>
 

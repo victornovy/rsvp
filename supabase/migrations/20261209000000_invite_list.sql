@@ -29,11 +29,16 @@
 --    portaria: só com `events.allow_manual_checkin` ligado e link de
 --    validador válido; a entrada manual consome a mesma credencial do QR, de
 --    forma atômica, então cada pessoa entra uma vez só.
+-- 8) Credencial só para confirmado: nenhuma credencial é criada ou reativada
+--    para quem não está com `response = 'yes'` ou tem o convite cancelado.
+-- 9) `respond_invite`: resposta do convite (titular + acompanhantes) numa
+--    transação só, para o organizador e para o fluxo público.
 --
 -- Códigos de erro (SQLSTATE) novos, para dbWriteError():
 --   RS403 → INVITE_ONLY       (titular criado pelo fluxo público em modo lista)
 --   RS410 → INVITE_CANCELLED  (confirmação num convite cancelado)
 --   RS422 → COMPANION_LIMIT   (acompanhantes acima da cota do convite)
+--   RS412 → NOT_CONFIRMED     (credencial para quem não está confirmado)
 
 -- colunas -------------------------------------------------------------------
 
@@ -334,3 +339,153 @@ $$;
 
 revoke execute on function public.checkin_search(text, text) from public, anon, authenticated;
 grant execute on function public.checkin_search(text, text) to service_role;
+
+-- 8) credencial só para quem está confirmado --------------------------------
+--
+-- A página da credencial e a reemissão criam QR sob demanda. Sem esta trava,
+-- quem respondeu "não vou" (ou teve o convite cancelado) ganhava um QR novo
+-- e válido só de abrir a página — anulando a revogação da regra 4.
+--
+-- security definer: precisa ler o convite qualquer que seja o papel de quem
+-- grava; só lê a pessoa da própria credencial e o titular dela.
+
+create or replace function public.enforce_credential_confirmed()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_guest     public.guests%rowtype;
+  v_cancelled timestamptz;
+begin
+  if new.status <> 'active' or (tg_op = 'UPDATE' and old.status = 'active') then
+    return new;
+  end if;
+
+  select * into v_guest from public.guests where id = new.guest_id;
+  v_cancelled := v_guest.cancelled_at;
+  if v_guest.main_guest_id is not null then
+    select g.cancelled_at into v_cancelled from public.guests g where g.id = v_guest.main_guest_id;
+  end if;
+
+  if v_guest.response is distinct from 'yes' or v_cancelled is not null
+     or v_guest.event_id <> new.event_id then
+    raise exception using errcode = 'RS412', message = 'guest not confirmed';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke execute on function public.enforce_credential_confirmed() from public, anon, authenticated;
+
+create trigger credentials_enforce_confirmed
+  before insert or update of status on public.credentials
+  for each row execute function public.enforce_credential_confirmed();
+
+-- 9) resposta do convite numa transação só -----------------------------------
+--
+-- Usada pelo organizador (client autenticado, sujeito ao RLS) e pelo
+-- convidado (service_role, depois de o servidor validar o guest_token).
+-- Não é security definer: roda com o papel de quem chama, então o RLS e os
+-- triggers acima (inclusive `responded_by`) valem como numa escrita direta.
+--
+-- Acompanhantes são "vagas" do convite. Na confirmação, quem já está na
+-- lista com o mesmo nome continua na mesma vaga (e com o mesmo QR); nomes
+-- novos ocupam as vagas que sobraram (renomeando — o QR antigo da vaga é
+-- revogado, para não servir à outra pessoa) e só então criam vagas novas
+-- (sujeitas à cota). Vagas que sobram ficam desconfirmadas — o QR delas é
+-- revogado pelo trigger. Tudo ou nada: se a lotação ou a cota estourar, nada
+-- é gravado.
+create or replace function public.respond_invite(
+  p_guest_id uuid,
+  p_response text,
+  p_companions text[] default '{}'
+)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_main  public.guests%rowtype;
+  v_names text[] := '{}';
+  v_new   text[] := '{}';
+  v_keep  uuid[] := '{}';
+  v_name  text;
+  v_id    uuid;
+begin
+  if p_response not in ('yes', 'no') then
+    raise exception using errcode = '22023', message = 'invalid response';
+  end if;
+
+  select * into v_main from public.guests
+   where id = p_guest_id and main_guest_id is null
+     for update;
+  if not found then
+    raise exception using errcode = 'P0002', message = 'invite not found';
+  end if;
+
+  if p_response = 'no' then
+    update public.guests set response = 'no' where id = p_guest_id and response <> 'no';
+    update public.guests set response = 'no' where main_guest_id = p_guest_id and response <> 'no';
+    return;
+  end if;
+
+  foreach v_name in array coalesce(p_companions, '{}') loop
+    v_name := btrim(coalesce(v_name, ''));
+    if v_name = '' or char_length(v_name) > 200 then
+      raise exception using errcode = '22023', message = 'invalid companion name';
+    end if;
+    v_names := v_names || v_name;
+  end loop;
+
+  update public.guests set response = 'yes' where id = p_guest_id and response <> 'yes';
+
+  -- 1) mesmo nome: mesma vaga
+  foreach v_name in array v_names loop
+    select g.id into v_id
+      from public.guests g
+     where g.main_guest_id = p_guest_id
+       and lower(g.name) = lower(v_name)
+       and not (g.id = any(v_keep))
+     order by (g.response = 'yes') desc, g.created_at, g.id
+     limit 1;
+    if found then
+      update public.guests set response = 'yes' where id = v_id and response <> 'yes';
+      v_keep := v_keep || v_id;
+    else
+      v_new := v_new || v_name;
+    end if;
+  end loop;
+
+  -- 2) nomes novos: vagas que sobraram, depois vagas novas
+  foreach v_name in array v_new loop
+    select g.id into v_id
+      from public.guests g
+     where g.main_guest_id = p_guest_id
+       and not (g.id = any(v_keep))
+     order by (g.response = 'yes'), g.created_at, g.id
+     limit 1;
+    if found then
+      update public.credentials set status = 'revoked'
+       where guest_id = v_id and status = 'active';
+      update public.guests set name = v_name, response = 'yes' where id = v_id;
+    else
+      insert into public.guests (event_id, main_guest_id, name, response, guest_token)
+      values (v_main.event_id, p_guest_id, v_name, 'yes',
+              replace(gen_random_uuid()::text, '-', ''))
+      returning id into v_id;
+    end if;
+    v_keep := v_keep || v_id;
+  end loop;
+
+  update public.guests set response = 'no'
+   where main_guest_id = p_guest_id
+     and response <> 'no'
+     and not (id = any(v_keep));
+end;
+$$;
+
+revoke execute on function public.respond_invite(uuid, text, text[]) from public, anon;
+grant execute on function public.respond_invite(uuid, text, text[]) to authenticated, service_role;

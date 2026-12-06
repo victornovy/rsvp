@@ -12,7 +12,7 @@ export async function POST(
 
   const { data: event, error: eventError } = await supabase
     .from("events")
-    .select("id, max_people, status, anti_penetra")
+    .select("id, max_people, status, anti_penetra, invite_mode")
     .eq("public_token", params.public_token)
     .maybeSingle();
 
@@ -24,6 +24,11 @@ export async function POST(
   }
   if (event.status !== "active") {
     return apiError("EVENT_CANCELLED", "Este evento não está mais aceitando confirmações.", 409);
+  }
+  // Modo lista: só o organizador cria convidados (o trigger
+  // guests_enforce_invite repete a regra no banco).
+  if (event.invite_mode === "list") {
+    return apiError("INVITE_ONLY", "Este evento é só para convidados da lista.", 403);
   }
 
   const body = await request.json().catch(() => null);

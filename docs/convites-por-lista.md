@@ -26,10 +26,11 @@ pessoa.
 
 ## Etapas
 
-1. **Banco** — feito: migração `20261209000000_invite_list.sql`, testes em
+1. **Banco** — feito (complementada na etapa 2 com as regras 8 e 9): migração `20261209000000_invite_list.sql`, testes em
    `supabase/tests/database/invite_list.test.sql` e corrida da cota em
    `supabase/tests/db-integration.sh`.
-2. **Modo lista** — rotas, tela do organizador e página do convidado.
+2. **Modo lista** — feito: rotas, tela do organizador e página do
+   convidado (detalhes abaixo).
 3. **Credencial imprimível e entrada manual na portaria.**
 4. **Idade e crianças** — opção, campo no RSVP, relatório e CSV.
 
@@ -68,7 +69,7 @@ Mudança de comportamento no modo aberto: antes, quem mudava de "vou" para
 "não vou" continuava com o QR ativo. Agora ele é revogado; ao reconfirmar, o
 app emite um novo (`ensureCredential` ignora credenciais revogadas).
 
-## 2. Modo lista (próxima etapa)
+## 2. Modo lista (feito)
 
 Rotas do organizador (client autenticado + RLS, `zod` em todo body):
 
@@ -80,18 +81,30 @@ Rotas do organizador (client autenticado + RLS, `zod` em todo body):
 - `POST /api/events/:id/invites/:guestId/cancel` — cancela (ou reabre).
 - `POST /api/events/:id/invites/:guestId/new-link` — troca o `guest_token`.
 
-Rotas públicas (service role, posse pelo `guest_token`):
+Rota pública (service role, posse pelo `guest_token` do titular, só em
+evento em modo lista):
 
-- `GET/POST /api/invite/:guestToken` — ver e responder o convite.
+- `POST /api/rsvp/invite/:guestToken` — responder o convite. A página
+  `/c/:guestToken` lê o convite direto no servidor.
 
-`dbWriteError()` passa a traduzir `RS403` → `INVITE_ONLY`, `RS410` →
+As duas pontas usam `respondToInvite` (`apps/app/src/lib/invites.ts`), que
+pré-checa lotação/cota para dar mensagem clara e chama a RPC
+`respond_invite` (titular + acompanhantes numa transação; acompanhantes
+mantêm a vaga — e o QR — pelo nome; vaga renomeada tem o QR antigo
+revogado). Em modo lista, as rotas antigas `.../confirm` e
+`.../response/:guestToken` respondem `INVITE_ONLY`.
+
+Também nesta etapa (banco): credencial só para quem está confirmado
+(`credentials_enforce_confirmed`, `RS412`). Antes, a página da credencial
+emitia QR novo para quem tinha desistido.
+
+`dbWriteError()` traduz `RS403` → `INVITE_ONLY`, `RS410` →
 `INVITE_CANCELLED`, `RS422` → `COMPANION_LIMIT`.
 
 Telas:
 
 - Formulário do evento: "Como os convidados confirmam?" (link aberto / lista)
-  e cota padrão; na seção anti-penetra, "Permitir entrada manual na
-  portaria" com aviso de pedir documento.
+  e cota padrão. (A chave de entrada manual entra na etapa 3.)
 - Página do evento (modo lista): adicionar convite, colar lista
   `Nome, telefone`, status por pessoa (pendente / confirmado por você /
   confirmado pelo convidado / recusado / cancelado), ações por pessoa
@@ -100,10 +113,10 @@ Telas:
 - Convidado `/c/:guestToken`: "Olá, Maria!", vou / não vou, nomes dos
   acompanhantes até a cota, QR depois de confirmar; "Convite cancelado"
   quando for o caso.
-- Oferta do add-on WhatsApp: reaproveita os placements `copy_link` e
-  `whatsapp_section` (regra 16 do CLAUDE.md — só depois de ação do
-  organizador). No modo lista o template ganha `{nome}` e `{link}` vira o
-  link pessoal.
+- WhatsApp (add-on): no modo lista, a seção lista os convites (titulares
+  não cancelados) com o link pessoal; o template ganha `{nome}`. A oferta
+  continua só no placement `whatsapp_section`; copiar um link pessoal não
+  abre oferta (menos interrupção; pode entrar depois com o funil medido).
 
 ## 3. Credencial imprimível e entrada manual
 

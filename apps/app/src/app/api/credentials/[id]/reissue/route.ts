@@ -1,6 +1,6 @@
 import { generateToken } from "@rsvp/db";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { apiError, apiOk, internalError } from "@/lib/api-response";
+import { apiError, apiOk, dbWriteError, internalError } from "@/lib/api-response";
 
 export async function POST(
   _request: Request,
@@ -49,7 +49,9 @@ export async function POST(
     .single();
 
   if (createError) {
-    return internalError("/api/credentials/[id]/reissue", createError);
+    // RS412 (NOT_CONFIRMED): quem não está confirmado não recebe QR novo —
+    // a credencial antiga fica revogada.
+    return dbWriteError("/api/credentials/[id]/reissue", createError);
   }
 
   return apiOk({ credential: created }, { status: 201 });
