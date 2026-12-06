@@ -29,11 +29,10 @@ export default function AboutPage() {
           planilha, sem papel, sem depender de reconhecer rosto.
         </p>
         <p>
-          Por isso o controle de acesso não é um recurso premium escondido atrás de um plano
-          caro — é o motivo do produto existir, e por isso está incluso em qualquer evento,
-          mesmo no plano grátis. O que é pago são extras de conveniência: mais convidados,
-          remover anúncios, convite por WhatsApp. O essencial — confirmar e
-          controlar quem entra — não tem cadeado.
+          Por isso o controle de entrada vem incluso em qualquer evento, mesmo no plano
+          grátis. O que é pago são extras de conveniência — mais convidados, página sem
+          anúncios, convite pelo WhatsApp. O essencial, confirmar e controlar quem entra,
+          não tem cadeado.
         </p>
       </div>
     </main>

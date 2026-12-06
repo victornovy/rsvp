@@ -5,6 +5,7 @@ const LINKS = [
   { href: "/blog", label: "Blog" },
   { href: "/sobre", label: "Sobre" },
   { href: "/contato", label: "Contato" },
+  { href: "/privacidade", label: "Privacidade" },
 ];
 
 export function Footer() {

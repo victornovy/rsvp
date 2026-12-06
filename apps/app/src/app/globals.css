@@ -61,3 +61,8 @@
     border-top: 1.5px dashed theme("colors.line");
   }
 }
+
+/* Bloco de anúncio sem anúncio para servir: some em vez de deixar um vão. */
+.ad-slot:has(ins.adsbygoogle[data-ad-status="unfilled"]) {
+  display: none;
+}

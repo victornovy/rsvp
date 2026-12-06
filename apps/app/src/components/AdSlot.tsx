@@ -10,13 +10,22 @@ declare global {
 }
 
 /**
- * Only ever mounted on the public RSVP page (`/e/:public_token`) — never in
- * the organizer's panel and never on the door-validation screen. Renders
- * nothing when there's no AdSense client id configured, or when the event
- * has the `remove_ads` add-on active.
+ * Bloco de anúncio do AdSense. Onde aparece (e onde nunca aparece):
+ *
+ * - `/e/:public_token` (página do convidado), salvo se o evento tem
+ *   `remove_ads` ativo;
+ * - painel do organizador (`/dashboard` e a página do evento), salvo se ele
+ *   tem um evento vigente com `remove_ads` (`organizerIsAdFree`);
+ * - nunca em formulários, login, diálogos de pagamento, na credencial do
+ *   convidado nem na portaria (`/v/:linkToken`) — telas de ação, onde um
+ *   clique acidental atrapalha e a política do AdSense não recomenda.
+ *
+ * Sem `NEXT_PUBLIC_ADSENSE_CLIENT` não renderiza nada. O espaço é reservado
+ * (sem salto de layout) e some se o AdSense não tiver anúncio para servir.
  */
-export function AdSlot({ hideAds }: { hideAds: boolean }) {
+export function AdSlot({ hideAds, className = "my-6" }: { hideAds: boolean; className?: string }) {
   const client = process.env.NEXT_PUBLIC_ADSENSE_CLIENT;
+  const slot = process.env.NEXT_PUBLIC_ADSENSE_SLOT;
   const enabled = Boolean(client) && !hideAds;
 
   useEffect(() => {
@@ -33,20 +42,26 @@ export function AdSlot({ hideAds }: { hideAds: boolean }) {
   if (!enabled) return null;
 
   return (
-    <div className="my-6">
+    <aside className={`ad-slot ${className}`} aria-label="Publicidade">
       <Script
         async
         src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}`}
         crossOrigin="anonymous"
         strategy="afterInteractive"
       />
-      <ins
-        className="adsbygoogle block"
-        style={{ display: "block" }}
-        data-ad-client={client}
-        data-ad-format="auto"
-        data-full-width-responsive="true"
-      />
-    </div>
+      <p className="mb-1.5 text-center font-mono text-[10px] uppercase tracking-widest text-ink-faint">
+        Publicidade
+      </p>
+      <div className="min-h-[100px] overflow-hidden rounded-2xl">
+        <ins
+          className="adsbygoogle block"
+          style={{ display: "block" }}
+          data-ad-client={client}
+          {...(slot ? { "data-ad-slot": slot } : {})}
+          data-ad-format="auto"
+          data-full-width-responsive="true"
+        />
+      </div>
+    </aside>
   );
 }

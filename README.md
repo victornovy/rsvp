@@ -142,7 +142,8 @@ cp apps/marketing/.env.example apps/marketing/.env.local
 | `NEXT_PUBLIC_MARKETING_URL` | URL da landing (ex: `http://localhost:3001`) |
 | `MERCADOPAGO_ACCESS_TOKEN` | Token de acesso do Mercado Pago — **usado só no servidor** (cria preferências de checkout e consulta pagamentos) |
 | `MERCADOPAGO_WEBHOOK_SECRET` | Assinatura secreta do webhook — **obrigatória**: sem ela o webhook recusa todas as notificações (503) e nenhum add-on é liberado |
-| `NEXT_PUBLIC_ADSENSE_CLIENT` | ID de cliente do AdSense (`ca-pub-...`) — deixe em branco para não exibir anúncios (ex: em dev) |
+| `NEXT_PUBLIC_ADSENSE_CLIENT` | ID de cliente do AdSense (`ca-pub-...`), nos **dois** apps — deixe em branco para não exibir anúncios (ex: em dev). No marketing, também gera o `/ads.txt` |
+| `NEXT_PUBLIC_ADSENSE_SLOT` | Id de um bloco de anúncio "display" do AdSense, nos dois apps (recomendado; sem ele o bloco vai sem `data-ad-slot`) |
 | `NEXT_PUBLIC_ANALYTICS_ID` | Domínio configurado no Plausible (ex: `seudominio.com`) — só usado em `apps/marketing`; em branco, nenhum script de analytics carrega |
 
 ## 5. Rodar localmente
@@ -238,10 +239,19 @@ código em produção ainda lê — faça em dois deploys.
 7. Teste ponta a ponta: compre um pacote, veja o *Histórico de
    notificações* no painel do Mercado Pago, os logs de Functions no Netlify
    e a linha em `payments` com `provider_payment_id` preenchido.
-8. Para anúncios, crie um site no [Google AdSense](https://adsense.google.com/)
-   e copie o ID de cliente (`ca-pub-...`) para `NEXT_PUBLIC_ADSENSE_CLIENT`.
-   Sem essa variável, o `<AdSlot />` simplesmente não renderiza nada — útil
-   para não precisar de conta de AdSense em dev.
+8. Para anúncios, cadastre o domínio raiz no [Google AdSense](https://adsense.google.com/),
+   copie o ID de cliente (`ca-pub-...`) para `NEXT_PUBLIC_ADSENSE_CLIENT` e
+   crie um bloco de anúncio **Display** (responsivo) para
+   `NEXT_PUBLIC_ADSENSE_SLOT` — nos dois sites da Netlify. Depois:
+   - confira `https://seudominio.com/ads.txt` (gerado no build do
+     marketing; vale também para o subdomínio do app);
+   - em AdSense → *Privacidade e mensagens*, ative a mensagem de
+     consentimento (obrigatória para visitantes do Espaço Econômico
+     Europeu/Reino Unido; não exige código no site);
+   - a política de privacidade (`/privacidade`) já cita os cookies do
+     AdSense — revise o texto com quem cuida do jurídico.
+   Sem `NEXT_PUBLIC_ADSENSE_CLIENT`, o `<AdSlot />` não renderiza nada —
+   útil para não precisar de conta de AdSense em dev.
 
 ## Fluxo anti-penetra (Fase 2)
 
@@ -404,13 +414,27 @@ trigger trava a linha do evento, o que também elimina a corrida de duas
 confirmações simultâneas na última vaga. Essas regras têm testes em
 `supabase/tests/` (`pnpm db:test` com o banco local no ar), que rodam no CI.
 
-**5. Anúncios —** `<AdSlot />` (`apps/app/src/components/AdSlot.tsx`) só
-renderiza quando `NEXT_PUBLIC_ADSENSE_CLIENT` existe **e** o evento não
-tem `remove_ads` ativo (`hasActiveAddon`). Só é usado em
-`/e/:public_token` — nunca no painel do organizador, nunca em
-`/v/:linkToken`. O script do AdSense carrega assíncrono
-(`next/script strategy="afterInteractive"`) depois da página interativa,
-então não atrasa a confirmação de presença.
+**5. Anúncios —** `<AdSlot />` só renderiza com `NEXT_PUBLIC_ADSENSE_CLIENT`
+configurado. Onde aparece:
+
+| Onde | Some quando |
+|---|---|
+| `/e/:public_token` (convidado) | o evento tem `remove_ads` ativo |
+| `/dashboard` e página do evento (fim da página) | o organizador tem um **evento vigente** com `remove_ads` ativo (`organizerIsAdFree`, `apps/app/src/lib/ads.ts`) |
+| Marketing: `/blog` (depois do 3º post) e cada post (antes da 3ª seção e no fim) | — |
+
+"Vigente" = evento ativo com data a partir de 24h atrás (`EVENT_GRACE_MS`):
+passou a festa (ou o evento foi cancelado, ou a remoção estornada), os
+anúncios voltam ao painel. A checagem usa o client autenticado — o RLS
+garante que ninguém herda a remoção de outro organizador.
+
+Nunca há anúncio em formulários (criar/editar evento), login, diálogos de
+pagamento, credencial do convidado, portaria (`/v/:linkToken`) nem nas
+páginas de conversão do marketing (home, preços, contato) — telas de ação,
+onde clique acidental atrapalha e a política do AdSense não recomenda.
+O bloco tem rótulo "Publicidade", reserva altura (sem salto de layout) e
+some se o AdSense não tiver anúncio para servir. O script carrega
+assíncrono (`afterInteractive`), sem atrasar a página.
 
 **6. Upsell e painel.**
    - **Formulário do evento** (`EventForm.tsx`): pedir mais pessoas que o
@@ -487,14 +511,31 @@ select f.addon, f.placement,
 passos de "como funciona", casos de uso, FAQ), `/precos` (comparativo
 Free x add-ons, usando `@rsvp/pricing` — o mesmo catálogo que o checkout
 real usa, então a página nunca desalinha do preço cobrado), `/blog` e
-`/blog/:slug` (posts em markdown), `/sobre` e `/contato`.
+`/blog/:slug` (posts em markdown), `/sobre`, `/contato` e `/privacidade`
+(LGPD + cookies do AdSense).
 
 **Blog.** Cada post é um arquivo `.md` em `apps/marketing/content/blog/`
-com frontmatter (`title`, `description`, `date`) processado por
-`gray-matter` + `marked` (`apps/marketing/src/lib/blog.ts`) — sem MDX, sem
-build step extra, só filesystem + parse. Vem com 3 posts de exemplo. Pra
-adicionar um novo post, é só criar o `.md` — `generateStaticParams` no
-`/blog/:slug` e o `sitemap.ts` já pegam automaticamente.
+com frontmatter processado por `gray-matter` + `marked`
+(`apps/marketing/src/lib/blog.ts`) — sem MDX, sem build step extra:
+
+```yaml
+title: "..."          # <title> e H1
+description: "..."    # meta description e linha fina do post
+date: "2026-12-06"    # publicação
+updated: "2026-12-06" # opcional: última revisão (dateModified, sitemap)
+tags: ["casamento", "rsvp"]  # posts relacionados ("Continue lendo")
+```
+
+Markdown com GFM: tabelas, citações (modelos de mensagem) e checklists
+(`- [ ]`) têm estilo próprio. Cada post mostra tempo de leitura, CTA para o
+app, até 3 posts relacionados e `BlogPosting` + `BreadcrumbList` em JSON-LD.
+Para adicionar um post, é só criar o `.md` — `generateStaticParams` e o
+`sitemap.ts` pegam automaticamente.
+
+Regras de texto: escreva para quem organiza o evento (guia prático,
+intenção de busca clara), com links internos entre posts; não descreva
+como o produto é construído nem prometa recurso que ele não tem; nada de
+jargão interno (add-on, tier, upsell) no texto público.
 
 **SEO técnico.**
 - `apps/marketing/src/lib/seo.ts` → `buildMetadata()` gera canonical,
@@ -509,8 +550,8 @@ adicionar um novo post, é só criar o `.md` — `generateStaticParams` no
   `robots.ts` libera tudo (`allow: "/"`) e aponta pro sitemap — o oposto
   do `robots.ts` do `apps/app`.
 - JSON-LD: `Organization` no layout raiz (toda página), `FAQPage` na
-  landing, `Article` em cada post — via um componente `<JsonLd />` simples
-  (`<script type="application/ld+json">`).
+  landing, `BlogPosting` + `BreadcrumbList` em cada post — via um
+  componente `<JsonLd />` simples (`<script type="application/ld+json">`).
 - Canonicals sempre usam `NEXT_PUBLIC_MARKETING_URL`, nunca
   `NEXT_PUBLIC_APP_URL` — os dois domínios nunca se confundem nos metadados.
 

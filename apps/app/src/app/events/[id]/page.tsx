@@ -17,6 +17,8 @@ import { ExportCsvButton } from "@/components/ExportCsvButton";
 import { PlanPanel } from "@/components/PlanPanel";
 import { WhatsAppSection } from "@/components/WhatsAppSection";
 import { getPeopleCap, hasActiveAddon } from "@/lib/addons";
+import { organizerIsAdFree } from "@/lib/ads";
+import { AdSlot } from "@/components/AdSlot";
 import { CapacityCard } from "@/components/upsell/CapacityCard";
 import { CheckoutReturn } from "@/components/upsell/CheckoutReturn";
 
@@ -100,9 +102,10 @@ export default async function EventDetailPage({
     checkedInCount = usedCount ?? 0;
   }
 
-  const [whatsappActive, adsRemoved, { data: dismissals }] = await Promise.all([
+  const [whatsappActive, adsRemoved, panelAdFree, { data: dismissals }] = await Promise.all([
     hasActiveAddon(supabase, event.id, "whatsapp"),
     hasActiveAddon(supabase, event.id, "remove_ads"),
+    organizerIsAdFree(supabase),
     // Ofertas a que o organizador já respondeu "Agora não" (RLS: só as dele).
     supabase
       .from("funnel_events")
@@ -243,6 +246,8 @@ export default async function EventDetailPage({
             offerDismissed={dismissed.has("whatsapp")}
           />
         </section>
+
+        <AdSlot hideAds={panelAdFree} className="mt-10" />
       </main>
     </>
   );

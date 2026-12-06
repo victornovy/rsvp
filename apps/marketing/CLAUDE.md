@@ -24,6 +24,12 @@ também o `CLAUDE.md` da raiz.
 - **Todo conteúdo aqui é público por definição** — não coloque nada neste
   app (texto, imagem, variável de ambiente) que não deva ser visto por
   qualquer visitante e indexado por buscadores.
+- **Anúncios (AdSense) só no blog** (`<AdSlot />`), nunca na home, em
+  preços ou contato — são páginas de conversão. Qualquer novo script de
+  terceiro com cookies precisa constar em `/privacidade`.
+- **Texto do blog e das páginas:** guia prático para quem organiza; não
+  descreva como o produto é construído, não prometa recurso que não
+  existe e não use jargão interno (add-on, tier, upsell).
 - **CTAs para o produto devem apontar para `NEXT_PUBLIC_APP_URL`**, nunca
   hardcode o domínio — isso já é o padrão em `src/app/page.tsx`; mantenha
   ao adicionar novas páginas.

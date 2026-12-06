@@ -187,7 +187,13 @@ depois de qualquer bump.
     Depois de aplicar, confira o Security Advisor (`get_advisors`).
 14. **O anti-penetra é grátis por princípio de produto.** Não coloque QR /
     validação atrás de add-on pago; preços vivem só em `packages/pricing`.
-15. **Ofertas de add-on não podem virar incômodo.** Nunca abrem sozinhas
+15. **Anúncios só onde não atrapalham.** `<AdSlot />` vive na página do
+    convidado, no `/dashboard`, no fim da página do evento e no blog do
+    marketing — nunca em formulários, login, pagamento, credencial,
+    portaria ou nas páginas de conversão do marketing. No painel, somem se
+    o organizador tem evento vigente com `remove_ads` (`organizerIsAdFree`,
+    client autenticado/RLS — nunca service role).
+16. **Ofertas de add-on não podem virar incômodo.** Nunca abrem sozinhas
     (só depois de uma ação do organizador ou como conteúdo da própria
     seção), uma por vez, nunca em páginas de convidado/portaria nem em
     evento cancelado; "Agora não" grava `dismissed` em `funnel_events` e a

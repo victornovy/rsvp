@@ -8,7 +8,7 @@ import { FLAT_ADDON_PRICES, formatBRL, type FlatAddonId } from "@/lib/pricing";
 import type { FunnelPlacement } from "@/lib/funnel";
 
 export const ADDON_INCLUDES: Record<FlatAddonId, string> = {
-  remove_ads: "Página do convidado sem anúncios",
+  remove_ads: "Página do convidado e seu painel sem anúncios até o evento",
   whatsapp: "Envio pelo WhatsApp para todos os convidados",
 };
 

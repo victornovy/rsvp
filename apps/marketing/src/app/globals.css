@@ -66,4 +66,50 @@
     color: theme("colors.ink.DEFAULT");
     font-weight: 600;
   }
+  .prose blockquote {
+    margin: 1.25rem 0;
+    border-left: 3px solid theme("colors.guava.DEFAULT");
+    border-radius: 0 1rem 1rem 0;
+    background: theme("colors.card");
+    padding: 0.25rem 1.25rem;
+  }
+  .prose blockquote p {
+    color: theme("colors.ink.DEFAULT");
+  }
+  .prose table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    margin: 1.25rem 0;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+  }
+  .prose th,
+  .prose td {
+    border-bottom: 1px solid theme("colors.line");
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+    vertical-align: top;
+  }
+  .prose th {
+    color: theme("colors.ink.DEFAULT");
+    font-weight: 600;
+  }
+  .prose td {
+    color: theme("colors.ink.muted");
+  }
+  /* Checklists em markdown ("- [ ]"): sem marcador, caixa no lugar. */
+  .prose li:has(> input[type="checkbox"]) {
+    list-style: none;
+    margin-left: -1.25rem;
+  }
+  .prose li > input[type="checkbox"] {
+    margin-right: 0.5rem;
+    accent-color: theme("colors.guava.DEFAULT");
+  }
+}
+
+/* Bloco de anúncio sem anúncio para servir: some em vez de deixar um vão. */
+.ad-slot:has(ins.adsbygoogle[data-ad-status="unfilled"]) {
+  display: none;
 }
