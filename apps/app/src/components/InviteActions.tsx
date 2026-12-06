@@ -3,7 +3,13 @@
 import { useState } from "react";
 import type { GuestRow } from "@/lib/guest-rows";
 import { Button } from "@/components/ui/Button";
-import { CompanionFields, filledNames } from "@/components/CompanionFields";
+import {
+  AgeField,
+  CompanionFields,
+  parseAge,
+  toCompanionPayload,
+  type CompanionDraft,
+} from "@/components/CompanionFields";
 import { useToast } from "@/components/ui/Toast";
 
 const linkButton =
@@ -20,22 +26,28 @@ const inputClass =
 export function InviteActions({
   eventId,
   invite,
-  companionNames,
+  companions: confirmedCompanions,
   inviteLink,
   onChanged,
+  askAge = false,
 }: {
   eventId: string;
   invite: GuestRow;
   /** Acompanhantes confirmados hoje. */
-  companionNames: string[];
+  companions: { name: string; age: number | null }[];
   inviteLink: string;
   onChanged: () => void;
+  /** O evento pede idade — aqui é opcional (o organizador pode não saber). */
+  askAge?: boolean;
 }) {
   const toast = useToast();
   const [panel, setPanel] = useState<"confirm" | "edit" | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [companions, setCompanions] = useState<string[]>(companionNames);
+  const toDrafts = () =>
+    confirmedCompanions.map((c) => ({ name: c.name, age: c.age === null ? "" : String(c.age) }));
+  const [companions, setCompanions] = useState<CompanionDraft[]>(toDrafts);
+  const [age, setAge] = useState(invite.age === null ? "" : String(invite.age));
   const [name, setName] = useState(invite.name);
   const [contact, setContact] = useState(invite.contact ?? "");
   const [quota, setQuota] = useState(invite.companions_allowed ?? 0);
@@ -79,7 +91,8 @@ export function InviteActions({
   }
 
   function openConfirm() {
-    setCompanions(companionNames);
+    setCompanions(toDrafts());
+    setAge(invite.age === null ? "" : String(invite.age));
     setPanel(panel === "confirm" ? null : "confirm");
   }
 
@@ -87,7 +100,11 @@ export function InviteActions({
     e.preventDefault();
     call(
       `${base}/response`,
-      { response: "yes", companions: filledNames(companions).map((n) => ({ name: n })) },
+      {
+        response: "yes",
+        age: askAge ? parseAge(age) : null,
+        companions: toCompanionPayload(companions, askAge),
+      },
       `${invite.name} confirmado(a).`,
     );
   }
@@ -160,10 +177,20 @@ export function InviteActions({
             Confirmar a presença de <strong className="text-ink">{invite.name}</strong> no lugar
             do convidado.
           </p>
+          {askAge && (
+            <AgeField
+              id={`age-${invite.id}`}
+              label={`Idade de ${invite.name} (opcional)`}
+              value={age}
+              onChange={setAge}
+              disabled={busy}
+            />
+          )}
           <CompanionFields
-            names={companions}
+            companions={companions}
             onChange={setCompanions}
             max={invite.companions_allowed ?? 0}
+            askAge={askAge}
             disabled={busy}
           />
           <div className="flex gap-2">

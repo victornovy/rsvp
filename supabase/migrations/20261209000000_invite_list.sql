@@ -398,22 +398,32 @@ create trigger credentials_enforce_confirmed
 -- (sujeitas à cota). Vagas que sobram ficam desconfirmadas — o QR delas é
 -- revogado pelo trigger. Tudo ou nada: se a lotação ou a cota estourar, nada
 -- é gravado.
+--
+-- Idade (opcional, `events.ask_age`): `p_age` é a do titular e
+-- `p_companion_ages[i]` a do i-ésimo nome de `p_companions`. Nulo = não
+-- informado (mantém a idade de quem continua na mesma vaga). Quem exige a
+-- idade é a rota (só no fluxo do convidado); o banco só valida a faixa.
 create or replace function public.respond_invite(
   p_guest_id uuid,
   p_response text,
-  p_companions text[] default '{}'
+  p_companions text[] default '{}',
+  p_age integer default null,
+  p_companion_ages integer[] default '{}'
 )
 returns void
 language plpgsql
 set search_path = ''
 as $$
 declare
-  v_main  public.guests%rowtype;
-  v_names text[] := '{}';
-  v_new   text[] := '{}';
-  v_keep  uuid[] := '{}';
-  v_name  text;
-  v_id    uuid;
+  v_main     public.guests%rowtype;
+  v_names    text[] := '{}';
+  v_ages     integer[] := '{}';
+  v_new      integer[] := '{}';  -- índices (em v_names) sem vaga com o mesmo nome
+  v_keep     uuid[] := '{}';
+  v_name     text;
+  v_age      integer;
+  v_id       uuid;
+  i          integer;
 begin
   if p_response not in ('yes', 'no') then
     raise exception using errcode = '22023', message = 'invalid response';
@@ -432,35 +442,42 @@ begin
     return;
   end if;
 
-  foreach v_name in array coalesce(p_companions, '{}') loop
-    v_name := btrim(coalesce(v_name, ''));
+  for i in 1 .. coalesce(array_length(p_companions, 1), 0) loop
+    v_name := btrim(coalesce(p_companions[i], ''));
     if v_name = '' or char_length(v_name) > 200 then
       raise exception using errcode = '22023', message = 'invalid companion name';
     end if;
     v_names := v_names || v_name;
+    v_ages := v_ages || p_companion_ages[i];
   end loop;
 
-  update public.guests set response = 'yes' where id = p_guest_id and response <> 'yes';
+  update public.guests
+     set response = 'yes', age = coalesce(p_age, age)
+   where id = p_guest_id;
 
   -- 1) mesmo nome: mesma vaga
-  foreach v_name in array v_names loop
+  for i in 1 .. coalesce(array_length(v_names, 1), 0) loop
     select g.id into v_id
       from public.guests g
      where g.main_guest_id = p_guest_id
-       and lower(g.name) = lower(v_name)
+       and lower(g.name) = lower(v_names[i])
        and not (g.id = any(v_keep))
      order by (g.response = 'yes') desc, g.created_at, g.id
      limit 1;
     if found then
-      update public.guests set response = 'yes' where id = v_id and response <> 'yes';
+      update public.guests
+         set response = 'yes', age = coalesce(v_ages[i], age)
+       where id = v_id;
       v_keep := v_keep || v_id;
     else
-      v_new := v_new || v_name;
+      v_new := v_new || i;
     end if;
   end loop;
 
   -- 2) nomes novos: vagas que sobraram, depois vagas novas
-  foreach v_name in array v_new loop
+  foreach i in array v_new loop
+    v_name := v_names[i];
+    v_age := v_ages[i];
     select g.id into v_id
       from public.guests g
      where g.main_guest_id = p_guest_id
@@ -470,10 +487,10 @@ begin
     if found then
       update public.credentials set status = 'revoked'
        where guest_id = v_id and status = 'active';
-      update public.guests set name = v_name, response = 'yes' where id = v_id;
+      update public.guests set name = v_name, age = v_age, response = 'yes' where id = v_id;
     else
-      insert into public.guests (event_id, main_guest_id, name, response, guest_token)
-      values (v_main.event_id, p_guest_id, v_name, 'yes',
+      insert into public.guests (event_id, main_guest_id, name, age, response, guest_token)
+      values (v_main.event_id, p_guest_id, v_name, v_age, 'yes',
               replace(gen_random_uuid()::text, '-', ''))
       returning id into v_id;
     end if;
@@ -487,5 +504,5 @@ begin
 end;
 $$;
 
-revoke execute on function public.respond_invite(uuid, text, text[]) from public, anon;
-grant execute on function public.respond_invite(uuid, text, text[]) to authenticated, service_role;
+revoke execute on function public.respond_invite(uuid, text, text[], integer, integer[]) from public, anon;
+grant execute on function public.respond_invite(uuid, text, text[], integer, integer[]) to authenticated, service_role;

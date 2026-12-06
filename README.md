@@ -666,6 +666,12 @@ cancelado. Regras garantidas no banco (migração
 WhatsApp, no modo lista, continua no add-on `whatsapp` (com `{nome}` e o
 link pessoal); sem ele, o organizador copia o link de cada convite.
 
+Nos dois modos, o evento pode **perguntar a idade** (`events.ask_age`):
+cada pessoa informa a idade na data do evento (não a data de nascimento —
+menos dado pessoal, sobretudo de crianças), e o painel mostra adultos x
+crianças até a idade escolhida (`child_age_limit`, padrão 5) entre os
+confirmados; o CSV ganha as colunas `idade` e `faixa`.
+
 ## Funcionalidades entregues
 
 - Organizador autentica com Google, cria/edita/cancela eventos, faz upload de

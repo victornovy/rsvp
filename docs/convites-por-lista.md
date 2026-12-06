@@ -32,7 +32,7 @@ pessoa.
 2. **Modo lista** — feito: rotas, tela do organizador e página do
    convidado (detalhes abaixo).
 3. **Credencial imprimível e entrada manual na portaria** — feito.
-4. **Idade e crianças** — opção, campo no RSVP, relatório e CSV.
+4. **Idade e crianças** — feito: opção, campo no RSVP, relatório e CSV.
 
 ## 1. Banco (feito)
 
@@ -146,10 +146,21 @@ Como ficou:
   confirmado sem credencial (`backfillCredentials`) — senão a busca por
   nome não os encontraria.
 
-## 4. Idade e crianças
+## 4. Idade e crianças (feito)
 
-- Campo de idade no RSVP (titular e acompanhantes) quando `ask_age`.
-- Painel: "32 adultos · 8 crianças (até 5 anos)"; coluna no CSV.
+- Formulário do evento: "Perguntar a idade dos convidados" e "Contar como
+  criança até N anos (inclusive)" — padrão 5 (`DEFAULT_CHILD_AGE_LIMIT`).
+  Vale nos dois modos (link aberto e lista).
+- Convidado: campo de idade (na data do evento) para si e para cada
+  acompanhante — **obrigatório** no fluxo do convidado
+  (`missingAgeError`, em `.../confirm` e `/api/rsvp/invite/:guestToken`).
+  O organizador, respondendo no lugar dele, pode deixar em branco.
+- Banco: `respond_invite` recebe `p_age` e `p_companion_ages` (alinhado aos
+  nomes); idade não informada mantém a de quem continua na mesma vaga.
+  Faixa 0–120 garantida pelo `check` de `guests.age`.
+- Painel: card "Confirmados por idade" (adultos x crianças até N anos, e
+  quantos sem idade); idade ao lado do nome na lista; colunas `idade` e
+  `faixa` no CSV. Crianças continuam contando na lotação.
 - Faixas (0–5 grátis, 6–10 meia) ficam para depois — guardar a idade em
   número permite recalcular se o corte mudar.
 

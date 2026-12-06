@@ -29,7 +29,7 @@ export default async function InvitePage({ params }: { params: { guestToken: str
 
   const { data: invite } = await supabase
     .from("guests")
-    .select("id, event_id, name, response, cancelled_at, companions_allowed, guest_token")
+    .select("id, event_id, name, response, cancelled_at, companions_allowed, guest_token, age")
     .eq("guest_token", params.guestToken)
     .is("main_guest_id", null)
     .maybeSingle();
@@ -37,7 +37,7 @@ export default async function InvitePage({ params }: { params: { guestToken: str
 
   const { data: event } = await supabase
     .from("events")
-    .select("id, title, description, event_date, location, image_url, status, anti_penetra, invite_mode, public_token")
+    .select("id, title, description, event_date, location, image_url, status, anti_penetra, invite_mode, public_token, ask_age")
     .eq("id", invite.event_id)
     .maybeSingle();
   if (!event || event.invite_mode !== "list") notFound();
@@ -45,7 +45,7 @@ export default async function InvitePage({ params }: { params: { guestToken: str
   const [{ data: companions }, adsRemoved] = await Promise.all([
     supabase
       .from("guests")
-      .select("name")
+      .select("name, age")
       .eq("main_guest_id", invite.id)
       .eq("response", "yes")
       .order("created_at", { ascending: true }),
@@ -117,7 +117,9 @@ export default async function InvitePage({ params }: { params: { guestToken: str
                 guestName={invite.name}
                 response={invite.response as "pending" | "yes" | "no"}
                 companionsAllowed={invite.companions_allowed ?? 0}
-                initialCompanions={(companions ?? []).map((c) => c.name)}
+                initialCompanions={companions ?? []}
+                askAge={event.ask_age}
+                initialAge={invite.age}
                 credentialUrl={
                   event.anti_penetra
                     ? `/e/${event.public_token}/credencial/${invite.guest_token}`

@@ -19,7 +19,7 @@ export interface GuestRow {
   credential: Credential | null;
   checked_in_via: string | null;
   /** Acompanhantes confirmados deste titular, independente dos filtros. */
-  companion_names: string[];
+  companions: { name: string; age: number | null }[];
 }
 
 export interface GuestFilters {
@@ -59,7 +59,7 @@ export async function fetchGuestRows(
     // não é confiável — resolvemos isso à mão em vez de arriscar o tipo).
     supabase
       .from("guests")
-      .select("id, name, main_guest_id, response, created_at")
+      .select("id, name, age, main_guest_id, response, created_at")
       .eq("event_id", eventId)
       .order("created_at", { ascending: true }),
     supabase.from("access_links").select("token, label").eq("event_id", eventId).eq("kind", "validator"),
@@ -68,10 +68,13 @@ export async function fetchGuestRows(
   if (error) throw error;
 
   const namesById = new Map((allGuestNames ?? []).map((g) => [g.id, g.name]));
-  const companionsByMain = new Map<string, string[]>();
+  const companionsByMain = new Map<string, { name: string; age: number | null }[]>();
   for (const g of allGuestNames ?? []) {
     if (!g.main_guest_id || g.response !== "yes") continue;
-    companionsByMain.set(g.main_guest_id, [...(companionsByMain.get(g.main_guest_id) ?? []), g.name]);
+    companionsByMain.set(g.main_guest_id, [
+      ...(companionsByMain.get(g.main_guest_id) ?? []),
+      { name: g.name, age: g.age },
+    ]);
   }
 
   const linkLabels = new Map<string, string>();
@@ -94,7 +97,7 @@ export async function fetchGuestRows(
       main_guest_name: guest.main_guest_id ? (namesById.get(guest.main_guest_id) ?? null) : null,
       credential: current,
       checked_in_via: checkedInVia,
-      companion_names: guest.main_guest_id ? [] : (companionsByMain.get(guest.id) ?? []),
+      companions: guest.main_guest_id ? [] : (companionsByMain.get(guest.id) ?? []),
     };
   });
 

@@ -3,7 +3,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(36);
 
 -- fixtures -------------------------------------------------------------------
 
@@ -120,6 +120,36 @@ select throws_ok(
   $$ select public.respond_invite('50000000-0000-0000-0000-000000000002', 'no', '{}') $$,
   '42501', null, 'anon não chama respond_invite');
 
+-- 3b) idade ---------------------------------------------------------------------
+
+reset role;
+set local role service_role;
+
+select lives_ok(
+  $$ select public.respond_invite('50000000-0000-0000-0000-000000000001', 'yes',
+       array['Paulo', 'Rita'], 34, array[8, 4]) $$,
+  'convidada informa a própria idade e a dos acompanhantes');
+select is(
+  (select string_agg(name || ':' || coalesce(age::text, '-'), ', ' order by name)
+     from public.guests
+    where id = '50000000-0000-0000-0000-000000000001'
+       or (main_guest_id = '50000000-0000-0000-0000-000000000001' and response = 'yes')),
+  'Maria:34, Paulo:8, Rita:4', 'idades gravadas por pessoa');
+
+select lives_ok(
+  $$ select public.respond_invite('50000000-0000-0000-0000-000000000001', 'yes', array['Paulo', 'Rita']) $$,
+  'responder de novo sem idades');
+select is(
+  (select string_agg(name || ':' || coalesce(age::text, '-'), ', ' order by name)
+     from public.guests
+    where id = '50000000-0000-0000-0000-000000000001'
+       or (main_guest_id = '50000000-0000-0000-0000-000000000001' and response = 'yes')),
+  'Maria:34, Paulo:8, Rita:4', 'sem idade informada, quem continua mantém a idade');
+
+select throws_ok(
+  $$ select public.respond_invite('50000000-0000-0000-0000-000000000001', 'yes', array['Paulo'], 200, array[8]) $$,
+  '23514', null, 'idade fora da faixa é recusada');
+
 -- 4) credencial só para confirmados -------------------------------------------
 
 reset role;
@@ -174,7 +204,7 @@ select throws_ok(
   'RS412', 'guest not confirmed', 'convite cancelado não ganha QR novo');
 
 select ok(
-  not has_function_privilege('anon', 'public.respond_invite(uuid, text, text[])', 'execute'),
+  not has_function_privilege('anon', 'public.respond_invite(uuid, text, text[], integer, integer[])', 'execute'),
   'respond_invite não é executável por anon');
 
 select * from finish();

@@ -40,6 +40,7 @@ export function GuestList({
   defaultCompanions = 0,
   eventActive = true,
   publicToken = "",
+  askAge = false,
 }: {
   eventId: string;
   antiPenetra: boolean;
@@ -50,6 +51,8 @@ export function GuestList({
   eventActive?: boolean;
   /** Para o link da credencial (imprimir/enviar o QR de quem não tem celular). */
   publicToken?: string;
+  /** O evento pede a idade: mostra na lista e no "confirmar" do organizador. */
+  askAge?: boolean;
 }) {
   const listMode = inviteMode === "list";
   const [guests, setGuests] = useState<GuestRow[]>([]);
@@ -211,7 +214,12 @@ export function GuestList({
           {guests.map((guest) => (
             <li key={guest.id} className="flex items-start justify-between gap-3 px-4 py-3.5">
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-ink">{guest.name}</p>
+                <p className="truncate text-sm font-medium text-ink">
+                  {guest.name}
+                  {guest.age !== null && (
+                    <span className="font-normal text-ink-muted"> · {guest.age} {guest.age === 1 ? "ano" : "anos"}</span>
+                  )}
+                </p>
                 {guest.main_guest_id && (
                   <p className="truncate text-xs text-ink-faint">
                     acompanhante de {guest.main_guest_name ?? "titular"}
@@ -233,14 +241,15 @@ export function GuestList({
                     rel="noreferrer"
                     className="mt-0.5 inline-block text-[11px] font-semibold text-guava underline decoration-dotted underline-offset-2"
                   >
-                    {guest.companion_names.length > 0 ? "credenciais (imprimir)" : "credencial (imprimir)"}
+                    {guest.companions.length > 0 ? "credenciais (imprimir)" : "credencial (imprimir)"}
                   </a>
                 )}
                 {listMode && !guest.main_guest_id && eventActive && (
                   <InviteActions
                     eventId={eventId}
                     invite={guest}
-                    companionNames={guest.companion_names}
+                    companions={guest.companions}
+                    askAge={askAge}
                     inviteLink={inviteUrl(appUrl, guest.guest_token)}
                     onChanged={() => loadGuests()}
                   />

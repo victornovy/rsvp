@@ -13,6 +13,7 @@ import { ScaleUpsellCard, recommendedTier } from "@/components/upsell/ScaleUpsel
 import { CheckoutReviewSheet } from "@/components/upsell/CheckoutReviewSheet";
 import { startCheckout } from "@/lib/checkout-client";
 import { trackFunnel, trackShownOnce } from "@/lib/funnel";
+import { DEFAULT_CHILD_AGE_LIMIT } from "@/lib/ages";
 
 interface EventFormProps {
   mode: "create" | "edit";
@@ -115,6 +116,10 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
   );
   const [defaultCompanions, setDefaultCompanions] = useState(event?.default_companions ?? 0);
   const [allowManualCheckin, setAllowManualCheckin] = useState(event?.allow_manual_checkin ?? false);
+  const [askAge, setAskAge] = useState(event?.ask_age ?? false);
+  const [childAgeLimit, setChildAgeLimit] = useState(
+    event?.child_age_limit ?? DEFAULT_CHILD_AGE_LIMIT,
+  );
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(event?.image_url ?? null);
   const [submitting, setSubmitting] = useState(false);
@@ -177,6 +182,8 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
         default_companions: defaultCompanions,
         // Sem QR não há entrada manual: desligar o anti-penetra desliga as duas.
         allow_manual_checkin: antiPenetra && allowManualCheckin,
+        ask_age: askAge,
+        child_age_limit: childAgeLimit,
       };
 
       const url = mode === "create" ? "/api/events" : `/api/events/${event!.id}`;
@@ -464,6 +471,39 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
             />
             <p className="mt-1.5 text-xs text-ink-muted">
               Padrão para os novos convites. Dá para mudar convite a convite depois.
+            </p>
+          </div>
+        )}
+
+        <Switch
+          checked={askAge}
+          onChange={setAskAge}
+          label="Perguntar a idade dos convidados"
+          description="Cada pessoa informa a idade na data do evento, e você vê quantos adultos e crianças confirmaram — útil para o buffet."
+        />
+
+        {askAge && (
+          <div>
+            <label htmlFor="child_age_limit" className={fieldLabel}>
+              Contar como criança até
+            </label>
+            <div className="mt-1.5 flex items-center gap-2">
+              <input
+                id="child_age_limit"
+                type="number"
+                min={0}
+                max={17}
+                value={childAgeLimit}
+                onChange={(e) =>
+                  setChildAgeLimit(Math.min(17, Math.max(0, Math.trunc(Number(e.target.value) || 0))))
+                }
+                className={`${inputClass} mt-0 w-24`}
+              />
+              <span className="text-sm text-ink-muted">anos (inclusive)</span>
+            </div>
+            <p className="mt-1.5 text-xs text-ink-muted">
+              Ex.: se o buffet não cobra crianças até 5 anos, use 5. Crianças continuam contando na
+              lotação.
             </p>
           </div>
         )}

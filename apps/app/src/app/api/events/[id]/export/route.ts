@@ -2,6 +2,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { apiError, internalError } from "@/lib/api-response";
 import { fetchGuestRows } from "@/lib/guest-rows";
 import { toCsv, slugify } from "@/lib/csv";
+import { ageGroupLabel } from "@/lib/ages";
 import { GUEST_RESPONSE_LABEL, CREDENTIAL_STATUS_LABEL } from "@/components/ui/StatusBadge";
 
 const COLUMNS = [
@@ -14,6 +15,8 @@ const COLUMNS = [
   "presente",
   "checkin_em",
   "entrada",
+  "idade",
+  "faixa",
 ] as const;
 
 function formatDateTime(iso: string | null) {
@@ -39,7 +42,7 @@ export async function GET(
   // RLS garante que só o dono do evento lê os dados a seguir.
   const { data: event, error: eventError } = await supabase
     .from("events")
-    .select("id, title")
+    .select("id, title, child_age_limit")
     .eq("id", params.id)
     .maybeSingle();
 
@@ -74,6 +77,8 @@ export async function GET(
           ? "manual"
           : "qr"
         : "",
+    idade: guest.age === null ? "" : String(guest.age),
+    faixa: ageGroupLabel(guest.age, event.child_age_limit),
   }));
 
   // BOM no início ajuda o Excel a reconhecer UTF-8 e não corromper acentos.

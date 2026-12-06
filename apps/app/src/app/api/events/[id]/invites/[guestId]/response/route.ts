@@ -2,7 +2,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { apiError, apiOk } from "@/lib/api-response";
 import { inviteResponseSchema } from "@/lib/validation";
 import { loadOwnedInvite, validationError } from "@/lib/invite-routes";
-import { respondToInvite } from "@/lib/invites";
+import { respondToInvite, toParty } from "@/lib/invites";
 
 /**
  * O organizador confirma ou recusa no lugar do convidado (ex.: quem não
@@ -37,7 +37,7 @@ export async function POST(
     loaded.event,
     loaded.invite,
     parsed.data.response,
-    parsed.data.response === "yes" ? parsed.data.companions.map((c) => c.name) : [],
+    toParty(parsed.data),
   );
   if (failure) return failure;
 

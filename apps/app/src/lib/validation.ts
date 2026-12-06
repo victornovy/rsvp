@@ -9,6 +9,8 @@ export const MAX_COMPANIONS = 10;
 export const MAX_INVITES_PER_REQUEST = 200;
 
 const guestName = z.string().trim().min(1, "Nome é obrigatório").max(200);
+/** Idade na data do evento (opção `ask_age`). Nulo = não informada. */
+const guestAge = z.coerce.number().int().min(0, "Idade inválida").max(120, "Idade inválida").nullable().optional();
 const companionsAllowed = z.coerce.number().int().min(0).max(MAX_COMPANIONS);
 const phone = z
   .string()
@@ -35,6 +37,8 @@ export const eventCreateSchema = z.object({
   invite_mode: z.enum(["open", "list"]).default("open"),
   default_companions: z.coerce.number().int().min(0).max(MAX_COMPANIONS).default(0),
   allow_manual_checkin: z.boolean().default(false),
+  ask_age: z.boolean().default(false),
+  child_age_limit: z.coerce.number().int().min(0).max(17).nullable().optional(),
   whatsapp_message_template: z.string().trim().max(1000).optional().nullable(),
 });
 
@@ -43,10 +47,12 @@ export const eventUpdateSchema = eventCreateSchema.partial();
 export const rsvpConfirmSchema = z.object({
   name: z.string().trim().min(1, "Nome é obrigatório").max(200),
   contact: z.string().trim().max(200).optional().nullable(),
+  age: guestAge,
   companions: z
     .array(
       z.object({
         name: z.string().trim().min(1, "Nome do acompanhante é obrigatório").max(200),
+        age: guestAge,
       }),
     )
     .max(50)
@@ -114,8 +120,9 @@ export const inviteUpdateSchema = z
 /** Resposta de um convite — pelo organizador ou pelo próprio convidado. */
 export const inviteResponseSchema = z.object({
   response: z.enum(["yes", "no"]),
+  age: guestAge,
   companions: z
-    .array(z.object({ name: guestName }))
+    .array(z.object({ name: guestName, age: guestAge }))
     .max(MAX_COMPANIONS)
     .default([]),
 });
@@ -123,3 +130,13 @@ export const inviteResponseSchema = z.object({
 export const inviteCancelSchema = z.object({
   cancelled: z.boolean(),
 });
+
+/**
+ * Com `ask_age` ligado, o convidado informa a idade de todo o grupo. O
+ * organizador, respondendo no lugar dele, pode deixar em branco.
+ */
+export function missingAgeError(ages: (number | null | undefined)[]) {
+  return ages.some((age) => age === null || age === undefined)
+    ? "Informe a idade de todos (na data do evento)."
+    : null;
+}

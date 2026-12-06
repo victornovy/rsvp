@@ -31,7 +31,7 @@ export default async function PublicEventPage({
   const { data: event } = await supabase
     .from("events")
     .select(
-      "id, title, description, event_date, location, image_url, max_people, status, anti_penetra, invite_mode",
+      "id, title, description, event_date, location, image_url, max_people, status, anti_penetra, invite_mode, ask_age",
     )
     .eq("public_token", params.public_token)
     .maybeSingle();
@@ -116,6 +116,7 @@ export default async function PublicEventPage({
                 publicToken={params.public_token}
                 spotsRemaining={spotsRemaining}
                 antiPenetra={event.anti_penetra}
+                askAge={event.ask_age}
               />
             )}
           </div>

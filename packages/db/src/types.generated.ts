@@ -393,7 +393,13 @@ export type Database = {
         Returns: Json
       }
       respond_invite: {
-        Args: { p_companions?: string[]; p_guest_id: string; p_response: string }
+        Args: {
+          p_age?: number
+          p_companion_ages?: number[]
+          p_companions?: string[]
+          p_guest_id: string
+          p_response: string
+        }
         Returns: undefined
       }
     }

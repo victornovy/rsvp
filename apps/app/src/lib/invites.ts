@@ -4,6 +4,12 @@ import { apiError, companionLimitMessage, dbWriteError, internalError } from "@/
 import { getEffectiveMaxPeople } from "@/lib/addons";
 import { ensureCredential } from "@/lib/credentials";
 
+export interface InviteParty {
+  /** Idade do titular (opção ask_age); nulo = não informada. */
+  age: number | null;
+  companions: { name: string; age: number | null }[];
+}
+
 interface InviteEvent {
   id: string;
   status: string;
@@ -28,8 +34,9 @@ export async function respondToInvite(
   event: InviteEvent,
   invite: Guest,
   response: "yes" | "no",
-  companionNames: string[],
+  party: InviteParty,
 ) {
+  const companionNames = party.companions.map((c) => c.name);
   if (response === "yes") {
     if (event.status !== "active") {
       return apiError("EVENT_CANCELLED", "Este evento não está mais aceitando confirmações.", 409);
@@ -77,10 +84,17 @@ export async function respondToInvite(
     }
   }
 
+  // As idades dos acompanhantes vão alinhadas aos nomes; só são enviadas
+  // se todas foram informadas (o convidado sempre informa todas quando o
+  // evento pede; o organizador pode deixar em branco).
+  const companionAges = party.companions.map((c) => c.age);
+  const allAges = companionAges.every((age): age is number => age !== null);
   const { error } = await supabase.rpc("respond_invite", {
     p_guest_id: invite.id,
     p_response: response,
     p_companions: companionNames,
+    ...(party.age !== null ? { p_age: party.age } : {}),
+    ...(allAges && companionAges.length > 0 ? { p_companion_ages: companionAges } : {}),
   });
   if (error) {
     return dbWriteError(context, error);
@@ -117,4 +131,17 @@ export async function issuePartyCredentials(
       }),
     ),
   );
+}
+
+/** Corpo validado (inviteResponseSchema) → grupo do convite. */
+export function toParty(data: {
+  response: "yes" | "no";
+  age?: number | null;
+  companions: { name: string; age?: number | null }[];
+}): InviteParty {
+  if (data.response !== "yes") return { age: null, companions: [] };
+  return {
+    age: data.age ?? null,
+    companions: data.companions.map((c) => ({ name: c.name, age: c.age ?? null })),
+  };
 }

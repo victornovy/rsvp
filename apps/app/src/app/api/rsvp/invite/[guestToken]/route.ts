@@ -1,8 +1,8 @@
 import { createSupabaseServiceClient } from "@rsvp/db";
 import { apiError, apiOk, internalError } from "@/lib/api-response";
-import { inviteResponseSchema } from "@/lib/validation";
+import { inviteResponseSchema, missingAgeError } from "@/lib/validation";
 import { validationError } from "@/lib/invite-routes";
-import { respondToInvite } from "@/lib/invites";
+import { respondToInvite, toParty } from "@/lib/invites";
 
 /**
  * Resposta do convidado pelo link pessoal (modo lista).
@@ -36,7 +36,7 @@ export async function POST(request: Request, { params }: { params: { guestToken:
 
   const { data: event, error: eventError } = await supabase
     .from("events")
-    .select("id, status, max_people, anti_penetra, invite_mode")
+    .select("id, status, max_people, anti_penetra, invite_mode, ask_age")
     .eq("id", invite.event_id)
     .maybeSingle();
   if (eventError) {
@@ -46,13 +46,18 @@ export async function POST(request: Request, { params }: { params: { guestToken:
     return apiError("NOT_FOUND", "Convite não encontrado.", 404);
   }
 
+  if (event.ask_age && parsed.data.response === "yes") {
+    const message = missingAgeError([parsed.data.age, ...parsed.data.companions.map((c) => c.age)]);
+    if (message) return apiError("VALIDATION_ERROR", message, 400);
+  }
+
   const failure = await respondToInvite(
     supabase,
     context,
     event,
     invite,
     parsed.data.response,
-    parsed.data.response === "yes" ? parsed.data.companions.map((c) => c.name) : [],
+    toParty(parsed.data),
   );
   if (failure) return failure;
 

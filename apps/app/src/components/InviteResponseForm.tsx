@@ -6,7 +6,13 @@ import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/Button";
 import { TicketCard, TicketDivider } from "@/components/ui/TicketCard";
 import { TicketIcon } from "@/components/icons";
-import { CompanionFields, filledNames } from "@/components/CompanionFields";
+import {
+  AgeField,
+  CompanionFields,
+  parseAge,
+  toCompanionPayload,
+  type CompanionDraft,
+} from "@/components/CompanionFields";
 
 type Response = "pending" | "yes" | "no";
 
@@ -23,18 +29,26 @@ export function InviteResponseForm({
   companionsAllowed,
   initialCompanions,
   credentialUrl,
+  askAge = false,
+  initialAge = null,
 }: {
   guestToken: string;
   guestName: string;
   response: Response;
   companionsAllowed: number;
-  initialCompanions: string[];
+  initialCompanions: { name: string; age: number | null }[];
   /** Só quando o evento usa QR na portaria. */
   credentialUrl: string | null;
+  /** O organizador pediu a idade (na data do evento) de cada pessoa. */
+  askAge?: boolean;
+  initialAge?: number | null;
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(response === "pending");
-  const [companions, setCompanions] = useState<string[]>(initialCompanions);
+  const [companions, setCompanions] = useState<CompanionDraft[]>(
+    initialCompanions.map((c) => ({ name: c.name, age: c.age === null ? "" : String(c.age) })),
+  );
+  const [age, setAge] = useState(initialAge === null ? "" : String(initialAge));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,7 +61,8 @@ export function InviteResponseForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           response: answer,
-          companions: answer === "yes" ? filledNames(companions).map((name) => ({ name })) : [],
+          age: answer === "yes" && askAge ? parseAge(age) : null,
+          companions: answer === "yes" ? toCompanionPayload(companions, askAge) : [],
         }),
       });
       if (!res.ok) {
@@ -82,7 +97,7 @@ export function InviteResponseForm({
 
         {response === "yes" && initialCompanions.length > 0 && (
           <p className="mt-4 text-sm text-ink-muted">
-            Com você: {initialCompanions.join(", ")}
+            Com você: {initialCompanions.map((c) => c.name).join(", ")}
           </p>
         )}
 
@@ -125,6 +140,19 @@ export function InviteResponseForm({
           send("yes");
         }}
       >
+        {askAge && (
+          <div className="mb-5">
+            <AgeField
+              id="guest-age"
+              label="Sua idade"
+              value={age}
+              onChange={setAge}
+              disabled={submitting}
+              hint="Na data do evento. O organizador usa para saber quantos adultos e crianças vão."
+            />
+          </div>
+        )}
+
         {companionsAllowed > 0 && (
           <>
             <p className="mb-3 text-sm text-ink-muted">
@@ -132,9 +160,10 @@ export function InviteResponseForm({
               Informe o nome de quem vai com você.
             </p>
             <CompanionFields
-              names={companions}
+              companions={companions}
               onChange={setCompanions}
               max={companionsAllowed}
+              askAge={askAge}
               disabled={submitting}
             />
             <TicketDivider className="my-5" />

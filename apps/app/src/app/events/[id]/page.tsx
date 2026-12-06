@@ -21,6 +21,8 @@ import { organizerIsAdFree } from "@/lib/ads";
 import { AdSlot } from "@/components/AdSlot";
 import { CapacityCard } from "@/components/upsell/CapacityCard";
 import { CheckoutReturn } from "@/components/upsell/CheckoutReturn";
+import { AgeSummaryCard } from "@/components/AgeSummaryCard";
+import { summarizeAges } from "@/lib/ages";
 
 const STATUS_LABEL: Record<string, string> = {
   active: "Ativo",
@@ -73,6 +75,16 @@ export default async function EventDetailPage({
   ]);
   const confirmedCount = yesCount ?? 0;
   const peopleCap = await getPeopleCap(supabase, event.id);
+
+  let ageSummary = null;
+  if (event.ask_age) {
+    const { data: confirmedAges } = await supabase
+      .from("guests")
+      .select("age")
+      .eq("event_id", event.id)
+      .eq("response", "yes");
+    ageSummary = summarizeAges((confirmedAges ?? []).map((g) => g.age), event.child_age_limit);
+  }
   const effectiveMax = Math.min(event.max_people, peopleCap);
 
   if (event.anti_penetra) {
@@ -211,6 +223,7 @@ export default async function EventDetailPage({
             checkedIn={checkedInCount}
             antiPenetra={event.anti_penetra}
           />
+          {ageSummary && <AgeSummaryCard summary={ageSummary} />}
         </section>
 
         <section className="mt-8">
@@ -254,6 +267,7 @@ export default async function EventDetailPage({
             defaultCompanions={event.default_companions}
             eventActive={eventActive}
             publicToken={event.public_token}
+            askAge={event.ask_age}
           />
         </section>
 
