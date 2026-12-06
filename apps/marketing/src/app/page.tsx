@@ -7,17 +7,17 @@ const STEPS = [
   {
     number: "01",
     title: "Crie o evento",
-    body: "Título, data, local e o máximo de pessoas. Ative o modo anti-penetra se quiser controle na porta — é grátis.",
+    body: "Nome, data, local e quantas pessoas cabem. Quer controlar quem entra? Ative o anti-penetra — é grátis.",
   },
   {
     number: "02",
     title: "Convidados confirmam",
-    body: "Um link só, sem cadastro. Cada pessoa confirmada recebe na hora um QR individual de entrada.",
+    body: "Sem cadastro, sem burocracia. Quem confirma recebe na hora o próprio QR code de entrada.",
   },
   {
     number: "03",
     title: "Valide na porta",
-    body: "Gere um link de validação pra portaria, aponte a câmera do celular pro QR, e pronto: liberado ou barrado na hora.",
+    body: "Na portaria, aponte a câmera do celular para o QR code do convidado e veja na hora se ele pode entrar. Sem app para instalar.",
   },
 ];
 
@@ -25,7 +25,7 @@ const USE_CASES = [
   { title: "Casamento", body: "Lista de convidados sem planilha, com confirmação e acompanhantes." },
   { title: "Aniversário", body: "Lotação sob controle e ninguém entra sem estar na lista." },
   { title: "Formatura", body: "Um QR por formando e família — sem crachá improvisado na entrada." },
-  { title: "Evento corporativo", body: "Link de validação para a equipe da portaria, sem app pra instalar." },
+  { title: "Evento corporativo", body: "A equipe da portaria confere a entrada pelo próprio celular, sem app para instalar." },
 ];
 
 const FAQ = [
@@ -42,12 +42,12 @@ const FAQ = [
   {
     question: "Preciso instalar algum aplicativo?",
     answer:
-      "Não. O convidado confirma presença pelo navegador, e quem valida na entrada usa a câmera do próprio celular direto pelo link — sem app pra baixar de nenhum dos lados.",
+      "Não. O convidado confirma pelo navegador, e quem fica na portaria confere os QR codes com a câmera do próprio celular — ninguém precisa baixar nada.",
   },
   {
     question: "O que acontece se eu não ativar o anti-penetra?",
     answer:
-      "O evento funciona como uma lista de confirmação simples: link público, confirmações e lista de convidados — só sem QR e sem tela de validação na porta.",
+      "O evento vira uma lista de confirmação simples: você compartilha o convite e acompanha quem confirmou — só não tem QR code nem conferência na entrada.",
   },
   {
     question: "Tem anúncios?",
@@ -114,7 +114,7 @@ export default function LandingPage() {
           Como funciona
         </p>
         <h2 className="mt-2 text-center font-display text-2xl text-ink sm:text-3xl">
-          Três passos, do link ao portão
+          Três passos, do convite à portaria
         </h2>
 
         <div className="mt-10 grid gap-6 sm:grid-cols-3">

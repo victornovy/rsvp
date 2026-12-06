@@ -40,7 +40,7 @@ export function ValidatorLinkPanel({
         const json = await res.json();
         setLinks((prev) => [json, ...prev]);
         setLabelInput("");
-        toast.success("Link de validação gerado.");
+        toast.success("Link da portaria gerado.");
       } else {
         toast.error("Não foi possível gerar o link.");
       }
@@ -50,7 +50,7 @@ export function ValidatorLinkPanel({
   }
 
   async function revokeLink(id: string) {
-    if (!confirm("Revogar este link? Quem estiver com ele na porta perde o acesso à validação.")) {
+    if (!confirm("Desativar este link? Quem estiver com ele na portaria não consegue mais conferir as entradas.")) {
       return;
     }
     setLoading(true);
@@ -60,9 +60,9 @@ export function ValidatorLinkPanel({
       );
       if (res?.ok) {
         setLinks((prev) => prev.filter((link) => link.id !== id));
-        toast.success("Link revogado.");
+        toast.success("Link desativado.");
       } else {
-        toast.error("Não foi possível revogar o link.");
+        toast.error("Não foi possível desativar o link.");
       }
     } finally {
       setLoading(false);
@@ -70,7 +70,7 @@ export function ValidatorLinkPanel({
   }
 
   async function revokeAll() {
-    if (!confirm(`Revogar todos os ${links.length} links ativos? Ninguém mais consegue validar entradas até gerar um novo.`)) {
+    if (!confirm(`Desativar todos os ${links.length} links? Ninguém mais consegue conferir as entradas até você gerar um novo.`)) {
       return;
     }
     setLoading(true);
@@ -80,9 +80,9 @@ export function ValidatorLinkPanel({
       }).catch(() => null);
       if (res?.ok) {
         setLinks([]);
-        toast.success("Todos os links foram revogados.");
+        toast.success("Todos os links foram desativados.");
       } else {
-        toast.error("Não foi possível revogar os links.");
+        toast.error("Não foi possível desativar os links.");
       }
     } finally {
       setLoading(false);
@@ -93,7 +93,7 @@ export function ValidatorLinkPanel({
     <div className="space-y-3">
       <div className="rounded-card border border-line bg-card p-5">
         <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-          Novo link de validação
+          Novo link da portaria
         </p>
         <div className="mt-2 flex flex-col gap-2 sm:flex-row">
           <label htmlFor="validator-label" className="sr-only">
@@ -119,7 +119,7 @@ export function ValidatorLinkPanel({
       {links.length === 0 ? (
         <div className="rounded-card border border-dashed border-line p-5 text-center text-sm text-ink-muted">
           <TicketIcon width={20} height={20} className="mx-auto mb-1 text-ink-faint" />
-          Nenhum link de validação ativo.
+          Nenhum link da portaria ativo. Gere um e envie para quem vai ficar na entrada.
         </div>
       ) : (
         <>
@@ -138,7 +138,7 @@ export function ValidatorLinkPanel({
               disabled={loading}
               className="w-full text-center text-xs font-semibold text-clay underline decoration-dotted disabled:opacity-40"
             >
-              Revogar todos os links ativos
+              Desativar todos os links
             </button>
           )}
         </>
@@ -190,7 +190,7 @@ function ValidatorLinkCard({
               rel="noreferrer"
               className="rounded-full border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink transition hover:border-ink/30"
             >
-              Abrir validador
+              Abrir tela da portaria
             </a>
             <button
               type="button"
@@ -198,7 +198,7 @@ function ValidatorLinkCard({
               disabled={loading}
               className="rounded-full border border-clay/30 px-3 py-1.5 text-xs font-semibold text-clay disabled:opacity-40"
             >
-              Revogar
+              Desativar
             </button>
           </div>
         </div>

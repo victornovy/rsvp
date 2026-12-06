@@ -392,7 +392,7 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
           checked={antiPenetra}
           onChange={setAntiPenetra}
           label="Modo anti-penetra"
-          description="Validação por QR na entrada — chegando em breve. Ativar aqui já reserva a configuração para quando lançar."
+          description="Cada convidado confirmado recebe um QR code, e a portaria confere a entrada pelo celular. Grátis em qualquer plano."
         />
       </FormSection>
 

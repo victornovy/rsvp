@@ -8,7 +8,7 @@ export async function GET(
   const context = await getValidatorLinkContext(params.linkToken);
 
   if (!context.valid || !context.event) {
-    return apiError("NOT_FOUND", "Link de validação inválido, expirado ou revogado.", 404);
+    return apiError("NOT_FOUND", "Link da portaria inválido, expirado ou desativado.", 404);
   }
 
   return apiOk({ event: context.event });

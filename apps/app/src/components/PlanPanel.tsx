@@ -148,7 +148,7 @@ export function PlanPanel({ eventId, eventTitle }: { eventId: string; eventTitle
         </div>
 
         <p className="mt-3 text-xs text-ink-faint">
-          O modo anti-penetra (QR + validação na porta) é grátis em qualquer plano.
+          O modo anti-penetra (QR code + conferência na portaria) é grátis em qualquer plano.
         </p>
 
         <div className="mt-5 space-y-3">
