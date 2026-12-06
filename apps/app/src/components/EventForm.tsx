@@ -114,6 +114,7 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
     event?.invite_mode === "list" ? "list" : "open",
   );
   const [defaultCompanions, setDefaultCompanions] = useState(event?.default_companions ?? 0);
+  const [allowManualCheckin, setAllowManualCheckin] = useState(event?.allow_manual_checkin ?? false);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(event?.image_url ?? null);
   const [submitting, setSubmitting] = useState(false);
@@ -174,6 +175,8 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
         anti_penetra: antiPenetra,
         invite_mode: inviteMode,
         default_companions: defaultCompanions,
+        // Sem QR não há entrada manual: desligar o anti-penetra desliga as duas.
+        allow_manual_checkin: antiPenetra && allowManualCheckin,
       };
 
       const url = mode === "create" ? "/api/events" : `/api/events/${event!.id}`;
@@ -471,6 +474,15 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
           label="Modo anti-penetra"
           description="Cada convidado confirmado recebe um QR code, e a portaria confere a entrada pelo celular. Grátis em qualquer plano."
         />
+
+        {antiPenetra && (
+          <Switch
+            checked={allowManualCheckin}
+            onChange={setAllowManualCheckin}
+            label="Permitir entrada manual na portaria"
+            description="Para quem chegar sem o QR: a portaria busca o nome na lista de confirmados e libera uma única vez, registrando como entrada manual. Qualquer pessoa pode dizer um nome — peça um documento com foto."
+          />
+        )}
       </FormSection>
 
       <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-paper/95 px-4 py-3 backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:backdrop-blur-none">

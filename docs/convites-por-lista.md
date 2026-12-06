@@ -31,7 +31,7 @@ pessoa.
    `supabase/tests/db-integration.sh`.
 2. **Modo lista** — feito: rotas, tela do organizador e página do
    convidado (detalhes abaixo).
-3. **Credencial imprimível e entrada manual na portaria.**
+3. **Credencial imprimível e entrada manual na portaria** — feito.
 4. **Idade e crianças** — opção, campo no RSVP, relatório e CSV.
 
 ## 1. Banco (feito)
@@ -104,7 +104,7 @@ emitia QR novo para quem tinha desistido.
 Telas:
 
 - Formulário do evento: "Como os convidados confirmam?" (link aberto / lista)
-  e cota padrão. (A chave de entrada manual entra na etapa 3.)
+  e cota padrão.
 - Página do evento (modo lista): adicionar convite, colar lista
   `Nome, telefone`, status por pessoa (pendente / confirmado por você /
   confirmado pelo convidado / recusado / cancelado), ações por pessoa
@@ -118,7 +118,7 @@ Telas:
   continua só no placement `whatsapp_section`; copiar um link pessoal não
   abre oferta (menos interrupção; pode entrar depois com o funil medido).
 
-## 3. Credencial imprimível e entrada manual
+## 3. Credencial imprimível e entrada manual (feito)
 
 - Credencial com CSS de impressão e "Baixar imagem".
 - Portaria: aba "Buscar por nome" quando `allow_manual_checkin`; rotas
@@ -126,6 +126,25 @@ Telas:
   `POST /api/validate/:linkToken/checkin-manual`, que só chamam as funções do
   banco.
 - Relatório de check-in separa entradas por QR e manuais.
+
+Como ficou:
+
+- Formulário do evento: chave "Permitir entrada manual na portaria" (só
+  aparece com anti-penetra; desligar o anti-penetra desliga a entrada
+  manual).
+- Portaria (`/v/:linkToken`): abas "Ler QR" / "Buscar por nome" (só com a
+  opção ligada; trocar de aba desliga a câmera). Ao escolher a pessoa, a tela
+  pede para conferir documento com foto antes de liberar. O resultado usa a
+  mesma tela cheia do QR (`GateResult`), com "Presença não confirmada" para
+  quem não está confirmado.
+- Credencial: data/local do evento, botão "Imprimir" e CSS de impressão;
+  no painel, link "credencial (imprimir)" para cada convite confirmado.
+- Painel: "entrada manual" no horário de entrada da pessoa, contagem de
+  entradas manuais no "Confirmados x presentes" e coluna `entrada` (qr /
+  manual) no CSV.
+- Salvar o evento com anti-penetra ligado emite o QR de quem já tinha
+  confirmado sem credencial (`backfillCredentials`) — senão a busca por
+  nome não os encontraria.
 
 ## 4. Idade e crianças
 

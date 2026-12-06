@@ -2,38 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Html5Qrcode } from "html5-qrcode";
-import { cn } from "@/lib/cn";
+import { GateResult, playFeedback, toGateOutcome, type GateOutcome } from "@/components/GateResult";
 
 type ScanState =
   | { kind: "scanning" }
   | { kind: "checking" }
-  | { kind: "valid"; guestName: string }
-  | { kind: "already_used"; guestName: string; checkedInAt: string }
-  | { kind: "invalid" }
-  | { kind: "link_invalid" }
+  | { kind: "result"; outcome: GateOutcome }
   | { kind: "camera_error"; message: string };
 
 const READER_ID = "qr-reader";
-
-function playFeedback(success: boolean) {
-  if (typeof navigator !== "undefined" && navigator.vibrate) {
-    navigator.vibrate(success ? 120 : [80, 60, 80]);
-  }
-  try {
-    const AudioCtx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.frequency.value = success ? 880 : 220;
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    gain.gain.setValueAtTime(0.15, ctx.currentTime);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.15);
-  } catch {
-    // Ambiente sem suporte a Web Audio — segue sem som.
-  }
-}
 
 export function ValidatorScanner({ linkToken }: { linkToken: string }) {
   const [state, setState] = useState<ScanState>({ kind: "scanning" });
@@ -90,30 +67,16 @@ export function ValidatorScanner({ linkToken }: { linkToken: string }) {
       const json = await res.json();
 
       if (!res.ok) {
-        setState({ kind: "invalid" });
+        setState({ kind: "result", outcome: { kind: "invalid" } });
         playFeedback(false);
         return;
       }
 
-      if (json.result === "valid") {
-        setState({ kind: "valid", guestName: json.guest_name });
-        playFeedback(true);
-      } else if (json.result === "already_used") {
-        setState({
-          kind: "already_used",
-          guestName: json.guest_name,
-          checkedInAt: json.checked_in_at,
-        });
-        playFeedback(false);
-      } else if (json.result === "link_invalid") {
-        setState({ kind: "link_invalid" });
-        playFeedback(false);
-      } else {
-        setState({ kind: "invalid" });
-        playFeedback(false);
-      }
+      const outcome = toGateOutcome(json);
+      setState({ kind: "result", outcome });
+      playFeedback(outcome.kind === "valid");
     } catch {
-      setState({ kind: "invalid" });
+      setState({ kind: "result", outcome: { kind: "invalid" } });
       playFeedback(false);
     }
   }
@@ -123,14 +86,6 @@ export function ValidatorScanner({ linkToken }: { linkToken: string }) {
     setState({ kind: "scanning" });
     scannerRef.current?.resume();
   }
-
-  const resultKind =
-    state.kind === "valid" ||
-    state.kind === "already_used" ||
-    state.kind === "invalid" ||
-    state.kind === "link_invalid"
-      ? state.kind
-      : null;
 
   return (
     <>
@@ -159,55 +114,7 @@ export function ValidatorScanner({ linkToken }: { linkToken: string }) {
         </div>
       )}
 
-      {resultKind && (
-        <div
-          className={cn(
-            "animate-fade-up fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 px-6 text-center",
-            resultKind === "valid" && "bg-mint",
-            resultKind === "already_used" && "bg-amber",
-            (resultKind === "invalid" || resultKind === "link_invalid") && "bg-clay",
-          )}
-        >
-          {state.kind === "valid" && (
-            <>
-              <p className="font-display text-4xl text-white">✓ Entrada liberada</p>
-              <p className="text-lg text-white/90">{state.guestName}</p>
-            </>
-          )}
-          {state.kind === "already_used" && (
-            <>
-              <p className="font-display text-3xl text-white">QR já utilizado</p>
-              <p className="text-lg text-white/90">{state.guestName}</p>
-              <p className="text-sm text-white/70">
-                às{" "}
-                {new Date(state.checkedInAt).toLocaleTimeString("pt-BR", {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
-              </p>
-            </>
-          )}
-          {state.kind === "invalid" && (
-            <p className="font-display text-3xl text-white">Credencial inválida</p>
-          )}
-          {state.kind === "link_invalid" && (
-            <>
-              <p className="font-display text-3xl text-white">Link expirado ou desativado</p>
-              <p className="text-sm text-white/80">Peça um novo link da portaria ao organizador.</p>
-            </>
-          )}
-
-          {resultKind !== "link_invalid" && (
-            <button
-              type="button"
-              onClick={next}
-              className="mt-6 min-w-[220px] rounded-full bg-white px-8 py-4 text-base font-bold text-ink shadow-lg active:scale-95"
-            >
-              Próximo
-            </button>
-          )}
-        </div>
-      )}
+      {state.kind === "result" && <GateResult outcome={state.outcome} onNext={next} />}
     </>
   );
 }

@@ -30,7 +30,7 @@ as regras de segurança de lá se aplicam integralmente aqui.
 | Client | Onde | Autoridade | Uso |
 |---|---|---|---|
 | `getSupabaseServerClient()` (`src/lib/supabase/server.ts`) | Server Components, Server Actions, Route Handlers autenticados | Sujeito a RLS, vinculado à sessão do cookie | Tudo que é do organizador logado (`/dashboard`, `/events/*`, `/api/events/*`) |
-| `createSupabaseServiceClient()` (`@rsvp/db`) | Só nos Route Handlers de `/api/rsvp/*` e nas Server Components de `/e/:public_token` e `/c/:guestToken` | **Bypassa RLS** | Fluxo anônimo de convidado, onde não existe `auth.uid()` |
+| `createSupabaseServiceClient()` (`@rsvp/db`) | Só nos Route Handlers de `/api/rsvp/*` e `/api/validate/*` (portaria, autorizada pelo token do link — só chamam as funções `checkin_*`) e nas Server Components de `/e/:public_token`, `/c/:guestToken` e `/v/:linkToken` | **Bypassa RLS** | Fluxo anônimo de convidado, onde não existe `auth.uid()` |
 | `createSupabaseBrowserClient()` (`src/lib/supabase/browser.ts`) | Client Components | Sujeito a RLS, publishable key | Login OAuth, upload de imagem no `EventForm` |
 
 Regra prática: se você está escrevendo um handler novo e a rota começa com

@@ -13,6 +13,7 @@ const COLUMNS = [
   "credencial_status",
   "presente",
   "checkin_em",
+  "entrada",
 ] as const;
 
 function formatDateTime(iso: string | null) {
@@ -67,6 +68,12 @@ export async function GET(
       : "",
     presente: guest.credential?.status === "used" ? "sim" : "nao",
     checkin_em: formatDateTime(guest.credential?.checked_in_at ?? null),
+    entrada:
+      guest.credential?.status === "used"
+        ? guest.credential.checkin_method === "manual"
+          ? "manual"
+          : "qr"
+        : "",
   }));
 
   // BOM no início ajuda o Excel a reconhecer UTF-8 e não corromper acentos.

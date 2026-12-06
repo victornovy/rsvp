@@ -6,11 +6,18 @@ import type { Guest } from "@rsvp/db";
 import { ensureCredential } from "@/lib/credentials";
 import { StatusBadge, credentialTone, CREDENTIAL_STATUS_LABEL } from "@/components/ui/StatusBadge";
 import { TicketCard } from "@/components/ui/TicketCard";
+import { PrintButton } from "@/components/PrintButton";
 
 // Contém o QR de entrada de alguém — nunca deve ser indexada.
 export const metadata: Metadata = {
   robots: { index: false, follow: false, nocache: true },
 };
+
+function formatDate(iso: string) {
+  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeStyle: "short" }).format(
+    new Date(iso),
+  );
+}
 
 /**
  * Quem do convite recebe QR: só quem está confirmado, e nada se o convite
@@ -42,7 +49,7 @@ export default async function CredentialPage({
 
   const { data: event } = await supabase
     .from("events")
-    .select("id, title, anti_penetra")
+    .select("id, title, anti_penetra, event_date, location")
     .eq("public_token", params.public_token)
     .maybeSingle();
 
@@ -109,17 +116,24 @@ export default async function CredentialPage({
   );
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-lg flex-col gap-6 px-4 py-10">
+    <main className="mx-auto flex min-h-screen max-w-lg flex-col gap-6 px-4 py-10 print:py-0">
       <div className="text-center">
         <p className="font-mono text-[11px] uppercase tracking-widest text-guava">Sua credencial</p>
         <h1 className="mt-1 font-display text-2xl text-ink">{event.title}</h1>
         <p className="mt-1 text-sm text-ink-muted">
+          {formatDate(event.event_date)}
+          {event.location ? ` · ${event.location}` : ""}
+        </p>
+        <p className="mt-1 text-sm text-ink-muted print:hidden">
           Mostre o QR na entrada. {people.length > 1 ? "Cada pessoa tem o seu." : ""}
         </p>
+        <div className="mt-4 print:hidden">
+          <PrintButton label={people.length > 1 ? "Imprimir credenciais" : "Imprimir credencial"} />
+        </div>
       </div>
 
       {people.map(({ person, credential, qrDataUrl }) => (
-        <TicketCard key={person.id} notchTop={40} className="p-6 text-center">
+        <TicketCard key={person.id} notchTop={40} className="p-6 text-center print:break-inside-avoid print:shadow-none">
           <p className="font-mono text-[11px] uppercase tracking-widest text-ink-faint">
             {person.main_guest_id ? "Acompanhante" : "Titular"}
           </p>
@@ -132,7 +146,7 @@ export default async function CredentialPage({
             className="mx-auto mt-4 h-56 w-56 rounded-2xl border border-line"
           />
 
-          <div className="mt-4 flex items-center justify-center gap-2">
+          <div className="mt-4 flex items-center justify-center gap-2 print:hidden">
             <StatusBadge
               label={CREDENTIAL_STATUS_LABEL[credential.status] ?? credential.status}
               tone={credentialTone(credential.status)}
@@ -142,7 +156,7 @@ export default async function CredentialPage({
           <a
             href={qrDataUrl}
             download={`credencial-${person.name.replace(/\s+/g, "-").toLowerCase()}.png`}
-            className="mt-5 inline-flex items-center justify-center rounded-full border border-line bg-card px-5 py-2 text-sm font-semibold text-ink transition hover:border-ink/30"
+            className="mt-5 inline-flex items-center justify-center rounded-full border border-line bg-card px-5 py-2 text-sm font-semibold text-ink transition hover:border-ink/30 print:hidden"
           >
             Baixar QR
           </a>

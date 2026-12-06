@@ -2,6 +2,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { apiError, apiOk, dbWriteError, internalError, planLimitError } from "@/lib/api-response";
 import { eventUpdateSchema } from "@/lib/validation";
 import { getPeopleCap } from "@/lib/addons";
+import { backfillCredentials } from "@/lib/credentials";
 
 export async function PATCH(
   request: Request,
@@ -82,6 +83,15 @@ export async function PATCH(
       return apiError("NOT_FOUND", "Evento não encontrado.", 404);
     }
     return dbWriteError("/api/events/[id]", error);
+  }
+
+  // Anti-penetra ligado: quem já tinha confirmado recebe o QR agora (a
+  // confirmação continua valendo mesmo se a emissão falhar — a página da
+  // credencial emite sob demanda).
+  if (data.anti_penetra) {
+    await backfillCredentials(supabase, data.id).catch((err) => {
+      console.error("Falha ao emitir credenciais pendentes:", err instanceof Error ? err.message : err);
+    });
   }
 
   // O limite menor não apaga ninguém — só passa a bloquear novas

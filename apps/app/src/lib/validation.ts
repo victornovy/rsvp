@@ -34,6 +34,7 @@ export const eventCreateSchema = z.object({
   anti_penetra: z.boolean().default(false),
   invite_mode: z.enum(["open", "list"]).default("open"),
   default_companions: z.coerce.number().int().min(0).max(MAX_COMPANIONS).default(0),
+  allow_manual_checkin: z.boolean().default(false),
   whatsapp_message_template: z.string().trim().max(1000).optional().nullable(),
 });
 
@@ -65,6 +66,14 @@ export const validatorLinkCreateSchema = z.object({
 
 export const checkinSchema = z.object({
   qr_token: z.string().trim().min(1, "QR inválido").max(64),
+});
+
+export const manualCheckinSchema = z.object({
+  guest_id: z.string().uuid("Convidado inválido"),
+});
+
+export const checkinSearchSchema = z.object({
+  q: z.string().trim().min(3, "Digite ao menos 3 letras").max(100),
 });
 
 export const checkoutCreateSchema = z.object({

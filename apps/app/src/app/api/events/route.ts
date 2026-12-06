@@ -44,6 +44,7 @@ export async function POST(request: Request) {
       anti_penetra: parsed.data.anti_penetra,
       invite_mode: parsed.data.invite_mode,
       default_companions: parsed.data.default_companions,
+      allow_manual_checkin: parsed.data.allow_manual_checkin,
       public_token: generateToken(),
     })
     .select()

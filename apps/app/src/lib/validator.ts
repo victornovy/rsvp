@@ -3,7 +3,7 @@ import { createSupabaseServiceClient } from "@rsvp/db";
 export interface ValidatorContext {
   valid: boolean;
   reason?: "not_found" | "revoked" | "expired";
-  event?: { id: string; title: string };
+  event?: { id: string; title: string; allow_manual_checkin: boolean };
 }
 
 /** Shared by the GET /api/validate/:linkToken route and the /v/:linkToken page. */
@@ -25,7 +25,7 @@ export async function getValidatorLinkContext(linkToken: string): Promise<Valida
 
   const { data: event } = await supabase
     .from("events")
-    .select("id, title")
+    .select("id, title, allow_manual_checkin")
     .eq("id", link.event_id)
     .maybeSingle();
 

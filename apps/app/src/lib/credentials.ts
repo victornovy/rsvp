@@ -32,3 +32,39 @@ export async function ensureCredential(
   if (error) throw error;
   return created;
 }
+
+/**
+ * Emite a credencial de quem está confirmado e ainda não tem uma válida
+ * (ativa ou usada). Necessário quando o anti-penetra é ligado depois das
+ * primeiras confirmações: sem isto, essas pessoas só ganhariam QR ao abrir
+ * a credencial — e a busca por nome da portaria não as encontraria.
+ * Convites cancelados ficam de fora (o banco também recusa, RS412).
+ */
+export async function backfillCredentials(
+  supabase: SupabaseClient<Database>,
+  eventId: string,
+): Promise<void> {
+  const [{ data: confirmed, error: guestsError }, { data: creds, error: credsError }] = await Promise.all([
+    supabase
+      .from("guests")
+      .select("id, main_guest_id, cancelled_at")
+      .eq("event_id", eventId)
+      .eq("response", "yes"),
+    supabase
+      .from("credentials")
+      .select("guest_id")
+      .eq("event_id", eventId)
+      .in("status", ["active", "used"]),
+  ]);
+  if (guestsError) throw guestsError;
+  if (credsError) throw credsError;
+
+  const covered = new Set((creds ?? []).map((c) => c.guest_id));
+  const missing = (confirmed ?? []).filter((g) => !covered.has(g.id) && !g.cancelled_at);
+  if (missing.length === 0) return;
+
+  const { error } = await supabase.from("credentials").insert(
+    missing.map((g) => ({ event_id: eventId, guest_id: g.id, qr_token: generateToken() })),
+  );
+  if (error) throw error;
+}

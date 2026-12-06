@@ -8,12 +8,19 @@ export function LiveCheckinStats({
   eventId,
   initialConfirmed,
   initialCheckedIn,
+  initialManual = 0,
 }: {
   eventId: string;
   initialConfirmed: number;
   initialCheckedIn: number;
+  /** Quantas entradas foram manuais (busca por nome, sem QR). */
+  initialManual?: number;
 }) {
-  const [stats, setStats] = useState({ confirmed: initialConfirmed, checkedIn: initialCheckedIn });
+  const [stats, setStats] = useState({
+    confirmed: initialConfirmed,
+    checkedIn: initialCheckedIn,
+    manual: initialManual,
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -22,7 +29,7 @@ export function LiveCheckinStats({
       const res = await fetch(`/api/events/${eventId}/checkin-stats`).catch(() => null);
       if (res?.ok && !cancelled) {
         const json = await res.json();
-        setStats({ confirmed: json.confirmed, checkedIn: json.checkedIn });
+        setStats({ confirmed: json.confirmed, checkedIn: json.checkedIn, manual: json.manual ?? 0 });
       }
     }
 
@@ -47,6 +54,11 @@ export function LiveCheckinStats({
         <span className="font-mono text-3xl font-semibold text-ink">{stats.checkedIn}</span>
         <span className="text-sm text-ink-muted">/ {stats.confirmed} presentes</span>
       </div>
+      {stats.manual > 0 && (
+        <p className="mt-1 text-xs text-ink-muted">
+          {stats.manual} por entrada manual (sem QR)
+        </p>
+      )}
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-paper">
         <div
           className="h-full rounded-full bg-mint transition-all duration-500"

@@ -58,6 +58,7 @@ export default async function EventDetailPage({
 
   let validatorLinks: ValidatorLink[] = [];
   let checkedInCount = 0;
+  let manualCount = 0;
 
   const [{ count: totalGuestsCount }, { count: yesCount }] = await Promise.all([
     supabase
@@ -76,7 +77,7 @@ export default async function EventDetailPage({
 
   if (event.anti_penetra) {
     const nowIso = new Date().toISOString();
-    const [{ data: activeLinks }, { count: usedCount }] = await Promise.all([
+    const [{ data: activeLinks }, { count: usedCount }, { count: manualUsed }] = await Promise.all([
       supabase
         .from("access_links")
         .select("id, token, label, expires_at")
@@ -90,6 +91,12 @@ export default async function EventDetailPage({
         .select("id", { count: "exact", head: true })
         .eq("event_id", event.id)
         .eq("status", "used"),
+      supabase
+        .from("credentials")
+        .select("id", { count: "exact", head: true })
+        .eq("event_id", event.id)
+        .eq("status", "used")
+        .eq("checkin_method", "manual"),
     ]);
 
     validatorLinks = (activeLinks ?? []).map((link) => ({
@@ -100,6 +107,7 @@ export default async function EventDetailPage({
       expires_at: link.expires_at,
     }));
     checkedInCount = usedCount ?? 0;
+    manualCount = manualUsed ?? 0;
   }
 
   const [whatsappActive, adsRemoved, panelAdFree, { data: dismissals }] = await Promise.all([
@@ -226,6 +234,7 @@ export default async function EventDetailPage({
                 eventId={event.id}
                 initialConfirmed={confirmedCount}
                 initialCheckedIn={checkedInCount}
+                initialManual={manualCount}
               />
               <ValidatorLinkPanel eventId={event.id} initialLinks={validatorLinks} />
             </div>
@@ -244,6 +253,7 @@ export default async function EventDetailPage({
             appUrl={appUrl}
             defaultCompanions={event.default_companions}
             eventActive={eventActive}
+            publicToken={event.public_token}
           />
         </section>
 

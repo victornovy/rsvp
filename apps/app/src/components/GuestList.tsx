@@ -39,6 +39,7 @@ export function GuestList({
   appUrl = "",
   defaultCompanions = 0,
   eventActive = true,
+  publicToken = "",
 }: {
   eventId: string;
   antiPenetra: boolean;
@@ -47,6 +48,8 @@ export function GuestList({
   appUrl?: string;
   defaultCompanions?: number;
   eventActive?: boolean;
+  /** Para o link da credencial (imprimir/enviar o QR de quem não tem celular). */
+  publicToken?: string;
 }) {
   const listMode = inviteMode === "list";
   const [guests, setGuests] = useState<GuestRow[]>([]);
@@ -223,6 +226,16 @@ export function GuestList({
                     {guest.companions_allowed ? ` · até ${guest.companions_allowed} acompanhante(s)` : ""}
                   </p>
                 )}
+                {antiPenetra && publicToken && !guest.main_guest_id && guest.response === "yes" && !guest.cancelled_at && (
+                  <a
+                    href={`/e/${publicToken}/credencial/${guest.guest_token}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-0.5 inline-block text-[11px] font-semibold text-guava underline decoration-dotted underline-offset-2"
+                  >
+                    {guest.companion_names.length > 0 ? "credenciais (imprimir)" : "credencial (imprimir)"}
+                  </a>
+                )}
                 {listMode && !guest.main_guest_id && eventActive && (
                   <InviteActions
                     eventId={eventId}
@@ -278,6 +291,7 @@ export function GuestList({
                       <p className="text-[10px] text-ink-faint">
                         entrou às {formatTime(guest.credential.checked_in_at)}
                         {guest.checked_in_via ? ` · ${guest.checked_in_via}` : ""}
+                        {guest.credential.checkin_method === "manual" ? " · entrada manual" : ""}
                       </p>
                     )}
                   </div>
