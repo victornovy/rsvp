@@ -1,5 +1,6 @@
 ---
 title: "Quantos convidados realmente comparecem? Como prever as faltas do seu evento"
+seoTitle: "Quantos convidados realmente comparecem?"
 description: "Como estimar quantas pessoas vão aparecer de verdade, quanto considerar de faltas por tipo de evento e como transformar convites em um número confiável para o buffet."
 date: "2026-12-06"
 tags: ["lista-de-convidados", "rsvp", "casamento", "planejamento"]

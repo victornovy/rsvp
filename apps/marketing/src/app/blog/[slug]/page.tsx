@@ -18,7 +18,8 @@ export function generateMetadata({ params }: { params: { slug: string } }): Meta
   if (!post) return {};
 
   return buildMetadata({
-    title: post.title,
+    title: post.seoTitle,
+    socialTitle: post.title,
     description: post.description,
     path: `/blog/${post.slug}`,
     ogEyebrow: "Blog",

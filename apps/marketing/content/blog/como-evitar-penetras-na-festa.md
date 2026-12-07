@@ -1,5 +1,6 @@
 ---
 title: "Como evitar penetras na festa (sem virar segurança de balada)"
+seoTitle: "Como evitar penetras na festa"
 description: "Formas práticas de controlar quem entra no seu evento sem transformar a portaria numa fila chata para quem foi convidado de verdade."
 date: "2026-06-02"
 updated: "2026-12-06"

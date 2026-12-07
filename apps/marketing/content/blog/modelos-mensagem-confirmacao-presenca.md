@@ -1,5 +1,6 @@
 ---
 title: "Modelos de mensagem de confirmação de presença (WhatsApp, convite e lembrete)"
+seoTitle: "Mensagens de confirmação de presença"
 description: "Textos prontos para pedir confirmação de presença em casamento, aniversário, chá, formatura e evento corporativo — e para lembrar quem ainda não respondeu."
 date: "2026-12-06"
 tags: ["convite", "whatsapp", "rsvp", "casamento", "aniversario"]

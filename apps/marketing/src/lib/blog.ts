@@ -1,14 +1,43 @@
 import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
-import { marked } from "marked";
+import { Marked } from "marked";
+import { SITE_URL } from "./site";
 
 const BLOG_DIR = path.join(process.cwd(), "content", "blog");
 const WORDS_PER_MINUTE = 200;
+/**
+ * Limite do `<title>` de um post. O layout acrescenta " — Confirma Presença"
+ * (20 caracteres) e o Google corta por volta de 60 nos resultados.
+ */
+export const SEO_TITLE_MAX = 40;
+
+/**
+ * Markdown dos posts. Link para outro site (ex.: lista de presentes) abre em
+ * nova aba, para o leitor não perder o post; links internos seguem normais.
+ */
+const markdown = new Marked({
+  renderer: {
+    link({ href, title, tokens }) {
+      const text = this.parser.parseInline(tokens);
+      const attr = (value: string) => value.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+      const titleAttr = title ? ` title="${attr(title)}"` : "";
+      const external = /^https?:\/\//.test(href) && !href.startsWith(SITE_URL);
+      const extra = external ? ' target="_blank" rel="noopener"' : "";
+      return `<a href="${attr(href)}"${titleAttr}${extra}>${text}</a>`;
+    },
+  },
+});
 
 export interface BlogPostMeta {
   slug: string;
   title: string;
+  /**
+   * Título curto para o `<title>` (resultado de busca). Opcional no
+   * frontmatter: sem ele vale `title`. O `title` completo continua no h1,
+   * no compartilhamento e no JSON-LD.
+   */
+  seoTitle: string;
   description: string;
   /** Data de publicação (ISO, AAAA-MM-DD). */
   date: string;
@@ -35,10 +64,19 @@ function readPost(slug: string): { meta: BlogPostMeta; content: string } {
   const { data, content } = matter(raw);
   const date = String(data.date ?? new Date().toISOString().slice(0, 10));
   const words = content.split(/\s+/).filter(Boolean).length;
+  const title = String(data.title ?? slug);
+  const seoTitle = String(data.seoTitle ?? title);
+  if (seoTitle.length > SEO_TITLE_MAX) {
+    throw new Error(
+      `Post "${slug}": título para busca com ${seoTitle.length} caracteres (máx. ${SEO_TITLE_MAX}). ` +
+        "Adicione um `seoTitle` mais curto no frontmatter.",
+    );
+  }
   return {
     meta: {
       slug,
-      title: String(data.title ?? slug),
+      title,
+      seoTitle,
       description: String(data.description ?? ""),
       date,
       updated: String(data.updated ?? date),
@@ -58,7 +96,7 @@ export function getAllPosts(): BlogPostMeta[] {
 export function getPostBySlug(slug: string): BlogPost | null {
   if (!readSlugs().includes(slug)) return null;
   const { meta, content } = readPost(slug);
-  return { ...meta, html: marked.parse(content, { async: false }) as string };
+  return { ...meta, html: markdown.parse(content, { async: false }) as string };
 }
 
 /** Posts com mais tags em comum primeiro; empate, os mais recentes. */

@@ -1,5 +1,6 @@
 ---
 title: "Checklist de RSVP para casamento: o que confirmar além de 'vai ou não vai'"
+seoTitle: "Checklist de RSVP para casamento"
 description: "Um roteiro prático do que perguntar e de como organizar a confirmação de presença do casamento: acompanhantes, prazo, restrições alimentares e lotação."
 date: "2026-06-16"
 updated: "2026-12-06"
@@ -86,3 +87,5 @@ a lista de convidados vira, automaticamente, a lista de quem pode entrar.
 - [ ] Lembrete uma semana antes do prazo
 - [ ] Número final para o buffet logo após o prazo
 - [ ] Combinado com a portaria: quem entra e quem decide exceções
+- [ ] Link da lista de presentes na mesma mensagem (veja
+  [loja, dinheiro ou cotas?](/blog/lista-de-presentes-de-casamento))

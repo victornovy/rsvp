@@ -1,5 +1,6 @@
 ---
 title: "Confirmação de presença digital: por que usar QR em vez de lista impressa"
+seoTitle: "Confirmação de presença com QR Code"
 description: "As diferenças práticas entre validar a entrada por lista impressa, lista no celular e QR individual — e quando cada uma faz sentido."
 date: "2026-07-01"
 updated: "2026-12-06"
