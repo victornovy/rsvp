@@ -30,6 +30,10 @@ também o `CLAUDE.md` da raiz.
 - **Texto do blog e das páginas:** guia prático para quem organiza; não
   descreva como o produto é construído, não prometa recurso que não
   existe e não use jargão interno (add-on, tier, upsell).
+- **`<title>` de post com até 40 caracteres** (`SEO_TITLE_MAX` em
+  `src/lib/blog.ts`; o layout soma " — Confirma Presença" e o Google corta
+  por volta de 60). Título longo pede um `seoTitle` curto no frontmatter —
+  o build falha sem ele.
 - **CTAs para o produto devem apontar para `NEXT_PUBLIC_APP_URL`**, nunca
   hardcode o domínio — isso já é o padrão em `src/app/page.tsx`; mantenha
   ao adicionar novas páginas.

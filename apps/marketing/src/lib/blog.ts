@@ -5,10 +5,21 @@ import { marked } from "marked";
 
 const BLOG_DIR = path.join(process.cwd(), "content", "blog");
 const WORDS_PER_MINUTE = 200;
+/**
+ * Limite do `<title>` de um post. O layout acrescenta " — Confirma Presença"
+ * (20 caracteres) e o Google corta por volta de 60 nos resultados.
+ */
+export const SEO_TITLE_MAX = 40;
 
 export interface BlogPostMeta {
   slug: string;
   title: string;
+  /**
+   * Título curto para o `<title>` (resultado de busca). Opcional no
+   * frontmatter: sem ele vale `title`. O `title` completo continua no h1,
+   * no compartilhamento e no JSON-LD.
+   */
+  seoTitle: string;
   description: string;
   /** Data de publicação (ISO, AAAA-MM-DD). */
   date: string;
@@ -35,10 +46,19 @@ function readPost(slug: string): { meta: BlogPostMeta; content: string } {
   const { data, content } = matter(raw);
   const date = String(data.date ?? new Date().toISOString().slice(0, 10));
   const words = content.split(/\s+/).filter(Boolean).length;
+  const title = String(data.title ?? slug);
+  const seoTitle = String(data.seoTitle ?? title);
+  if (seoTitle.length > SEO_TITLE_MAX) {
+    throw new Error(
+      `Post "${slug}": título para busca com ${seoTitle.length} caracteres (máx. ${SEO_TITLE_MAX}). ` +
+        "Adicione um `seoTitle` mais curto no frontmatter.",
+    );
+  }
   return {
     meta: {
       slug,
-      title: String(data.title ?? slug),
+      title,
+      seoTitle,
       description: String(data.description ?? ""),
       date,
       updated: String(data.updated ?? date),

@@ -572,7 +572,8 @@ com frontmatter processado por `gray-matter` + `marked`
 (`apps/marketing/src/lib/blog.ts`) — sem MDX, sem build step extra:
 
 ```yaml
-title: "..."          # <title> e H1
+title: "..."          # H1, compartilhamento e JSON-LD
+seoTitle: "..."       # opcional: <title> curto (máx. 40; sem ele vale title)
 description: "..."    # meta description e linha fina do post
 date: "2026-12-06"    # publicação
 updated: "2026-12-06" # opcional: última revisão (dateModified, sitemap)

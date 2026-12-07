@@ -1,5 +1,6 @@
 ---
 title: "Credenciamento de evento corporativo: do convite à entrada, sem fila"
+seoTitle: "Credenciamento de evento corporativo"
 description: "Como organizar inscrições, confirmação de presença e credenciamento de eventos corporativos, workshops e encontros de clientes — sem planilha e sem fila na recepção."
 date: "2026-12-06"
 tags: ["corporativo", "controle-de-entrada", "rsvp"]

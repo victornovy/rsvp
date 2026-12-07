@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
-import { CONTACT_EMAIL } from "@rsvp/brand";
+import { BRAND_NAME, CONTACT_EMAIL } from "@rsvp/brand";
 import { buildMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildMetadata({
   title: "Contato",
-  description: "Fale com o Confirma Presença — dúvidas, parcerias ou suporte.",
+  description:
+    `Fale com o ${BRAND_NAME}: dúvidas sobre confirmação de presença e lista de convidados, ` +
+    "suporte com o seu evento ou parcerias. Respondemos por e-mail.",
   path: "/contato",
   ogEyebrow: "Contato",
 });

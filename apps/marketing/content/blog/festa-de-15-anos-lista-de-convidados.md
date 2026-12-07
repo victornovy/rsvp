@@ -1,5 +1,6 @@
 ---
 title: "Festa de 15 anos: lista de convidados, confirmação e controle na entrada"
+seoTitle: "Festa de 15 anos: lista de convidados"
 description: "Como organizar a lista de convidados da festa de debutante, pedir confirmação dos amigos e dos pais, e evitar penetras numa festa de 15 anos."
 date: "2026-12-06"
 tags: ["aniversario", "15-anos", "lista-de-convidados", "controle-de-entrada"]

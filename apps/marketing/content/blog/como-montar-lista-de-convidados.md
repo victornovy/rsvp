@@ -1,5 +1,6 @@
 ---
 title: "Como montar a lista de convidados (sem brigar com ninguém)"
+seoTitle: "Como montar a lista de convidados"
 description: "Um método simples para montar a lista de convidados de casamento, aniversário ou festa: orçamento, lotação, prioridades em níveis e lista de espera."
 date: "2026-12-06"
 tags: ["lista-de-convidados", "casamento", "aniversario", "planejamento"]

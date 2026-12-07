@@ -1,5 +1,6 @@
 ---
 title: "RSVP: o que significa e como usar no convite"
+seoTitle: "RSVP: o que significa e como usar"
 description: "O que quer dizer RSVP, de onde vem a sigla, como escrever no convite e por que pedir confirmação de presença facilita a organização de qualquer evento."
 date: "2026-12-06"
 tags: ["rsvp", "convite"]

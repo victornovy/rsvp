@@ -1,5 +1,6 @@
 ---
 title: "Formatura: como controlar os convites de cada formando"
+seoTitle: "Formatura: controle de convidados"
 description: "Como a comissão de formatura pode distribuir convites por formando, receber as confirmações das famílias e controlar a entrada no baile e na colação."
 date: "2026-12-06"
 tags: ["formatura", "controle-de-entrada", "lista-de-convidados"]
