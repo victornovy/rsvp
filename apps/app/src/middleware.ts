@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { getSupabasePublishableKey, getSupabaseUrl } from "@rsvp/db/env";
 import { NextResponse, type NextRequest } from "next/server";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 
 const PROTECTED_PATHS = ["/dashboard", "/events"];
 
@@ -37,7 +38,7 @@ export async function middleware(request: NextRequest) {
   if (isProtected && !user) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
-    url.searchParams.set("redirectTo", request.nextUrl.pathname);
+    url.searchParams.set("redirectTo", safeRedirectPath(request.nextUrl.pathname));
     return NextResponse.redirect(url);
   }
 

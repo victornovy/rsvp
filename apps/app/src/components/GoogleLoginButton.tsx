@@ -3,17 +3,23 @@
 import { useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { GoogleIcon } from "@/components/icons";
+import { DEFAULT_REDIRECT_PATH, safeRedirectPath } from "@/lib/safe-redirect";
 
-export function GoogleLoginButton() {
+export function GoogleLoginButton({ redirectTo }: { redirectTo?: string }) {
   const [loading, setLoading] = useState(false);
 
   async function handleLogin() {
     setLoading(true);
     const supabase = createSupabaseBrowserClient();
+    const callback = new URL("/auth/callback", window.location.origin);
+    const next = safeRedirectPath(redirectTo);
+    if (next !== DEFAULT_REDIRECT_PATH) {
+      callback.searchParams.set("redirectTo", next);
+    }
     await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
+        redirectTo: callback.toString(),
       },
     });
   }
