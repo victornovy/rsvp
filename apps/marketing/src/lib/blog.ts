@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
-import { marked } from "marked";
+import { Marked } from "marked";
+import { SITE_URL } from "./site";
 
 const BLOG_DIR = path.join(process.cwd(), "content", "blog");
 const WORDS_PER_MINUTE = 200;
@@ -10,6 +11,23 @@ const WORDS_PER_MINUTE = 200;
  * (20 caracteres) e o Google corta por volta de 60 nos resultados.
  */
 export const SEO_TITLE_MAX = 40;
+
+/**
+ * Markdown dos posts. Link para outro site (ex.: lista de presentes) abre em
+ * nova aba, para o leitor não perder o post; links internos seguem normais.
+ */
+const markdown = new Marked({
+  renderer: {
+    link({ href, title, tokens }) {
+      const text = this.parser.parseInline(tokens);
+      const attr = (value: string) => value.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+      const titleAttr = title ? ` title="${attr(title)}"` : "";
+      const external = /^https?:\/\//.test(href) && !href.startsWith(SITE_URL);
+      const extra = external ? ' target="_blank" rel="noopener"' : "";
+      return `<a href="${attr(href)}"${titleAttr}${extra}>${text}</a>`;
+    },
+  },
+});
 
 export interface BlogPostMeta {
   slug: string;
@@ -78,7 +96,7 @@ export function getAllPosts(): BlogPostMeta[] {
 export function getPostBySlug(slug: string): BlogPost | null {
   if (!readSlugs().includes(slug)) return null;
   const { meta, content } = readPost(slug);
-  return { ...meta, html: marked.parse(content, { async: false }) as string };
+  return { ...meta, html: markdown.parse(content, { async: false }) as string };
 }
 
 /** Posts com mais tags em comum primeiro; empate, os mais recentes. */

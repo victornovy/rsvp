@@ -87,3 +87,5 @@ a lista de convidados vira, automaticamente, a lista de quem pode entrar.
 - [ ] Lembrete uma semana antes do prazo
 - [ ] Número final para o buffet logo após o prazo
 - [ ] Combinado com a portaria: quem entra e quem decide exceções
+- [ ] Link da lista de presentes na mesma mensagem (veja
+  [loja, dinheiro ou cotas?](/blog/lista-de-presentes-de-casamento))
