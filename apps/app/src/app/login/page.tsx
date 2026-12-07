@@ -3,11 +3,20 @@ import { getCurrentUser } from "@/lib/auth";
 import { GoogleLoginButton } from "@/components/GoogleLoginButton";
 import { Logo } from "@/components/Logo";
 import { BRAND_TAGLINE } from "@rsvp/brand";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 
-export default async function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: { redirectTo?: string | string[] };
+}) {
+  // Validado aqui e de novo em /auth/callback (que não confia no que chega).
+  const raw = searchParams.redirectTo;
+  const redirectTo = safeRedirectPath(Array.isArray(raw) ? raw[0] : raw);
+
   const user = await getCurrentUser();
   if (user) {
-    redirect("/dashboard");
+    redirect(redirectTo);
   }
 
   return (
@@ -35,7 +44,7 @@ export default async function LoginPage() {
             Crie eventos e acompanhe as confirmações em um só lugar.
           </p>
           <div className="mt-6">
-            <GoogleLoginButton />
+            <GoogleLoginButton redirectTo={redirectTo} />
           </div>
         </div>
       </div>
