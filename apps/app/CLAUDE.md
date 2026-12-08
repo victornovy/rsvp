@@ -25,8 +25,8 @@ as regras de segurança de lá se aplicam integralmente aqui.
   deve ser indexado**. Se adicionar novas rotas públicas, não remova esse
   bloqueio. A única exceção no `robots.ts` é o robô do AdSense
   (`Mediapartners-Google`) em `/e/`, para anúncios relacionados ao conteúdo
-  (ele não indexa). Não libere páginas com dados pessoais (`/c/`, credencial,
-  portaria).
+  (ele não indexa), com `/e/*/credencial` bloqueado. Não libere páginas com
+  dados pessoais (`/c/`, credencial, portaria).
 
 ## Dois clients Supabase — não os confunda
 
