@@ -11,8 +11,10 @@ declare global {
 
 /**
  * Bloco de anúncio do AdSense no site de marketing. Fica só no conteúdo
- * editorial (blog), nunca na home, em preços ou em contato — páginas de
- * conversão, onde o anúncio tiraria a atenção do "Criar evento grátis".
+ * editorial (blog e calculadoras), nunca na home, em preços ou em contato —
+ * páginas de conversão, onde o anúncio tiraria a atenção do "Criar evento
+ * grátis". Nas calculadoras, nunca entre o resultado e o convite para criar
+ * a lista (ver `CalcLayout`).
  *
  * Sem `NEXT_PUBLIC_ADSENSE_CLIENT` não renderiza nada. O espaço é reservado
  * (sem salto de layout, que pesa no Core Web Vitals) e some se o AdSense
@@ -35,7 +37,7 @@ export function AdSlot({ className = "my-10" }: { className?: string }) {
   if (!client) return null;
 
   return (
-    <aside className={`ad-slot ${className}`} aria-label="Publicidade">
+    <aside className={`ad-slot print:hidden ${className}`} aria-label="Publicidade">
       <Script
         async
         src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}`}

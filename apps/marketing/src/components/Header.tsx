@@ -6,6 +6,7 @@ const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
 const NAV = [
   { href: "/precos", label: "Preços" },
+  { href: "/calculadoras", label: "Calculadoras" },
   { href: "/blog", label: "Blog" },
   { href: "/sobre", label: "Sobre" },
   { href: "/contato", label: "Contato" },
@@ -13,7 +14,7 @@ const NAV = [
 
 export function Header() {
   return (
-    <header className="border-b border-line">
+    <header className="print:hidden border-b border-line">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
         <Link href="/" className="text-base sm:text-lg">
           <Logo />

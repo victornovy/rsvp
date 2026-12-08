@@ -24,8 +24,12 @@ também o `CLAUDE.md` da raiz.
 - **Todo conteúdo aqui é público por definição** — não coloque nada neste
   app (texto, imagem, variável de ambiente) que não deva ser visto por
   qualquer visitante e indexado por buscadores.
-- **Anúncios (AdSense) só no blog** (`<AdSlot />`), nunca na home, em
-  preços ou contato — são páginas de conversão. Qualquer novo script de
+- **Anúncios (AdSense) só no blog e nas calculadoras** (`<AdSlot />`),
+  nunca na home, em preços ou contato — são páginas de conversão. Nas
+  calculadoras: no máximo 3 por página e nunca entre o resultado e o
+  `RsvpCta` (a ordem fica em `components/calc/CalcLayout.tsx`). O site não
+  tem sessão, então não sabe quem comprou "sem anúncios" no app: aqui os
+  anúncios aparecem para todos, como no blog. Qualquer novo script de
   terceiro com cookies precisa constar em `/privacidade`.
 - **Texto do blog e das páginas:** guia prático para quem organiza; não
   descreva como o produto é construído, não prometa recurso que não
@@ -37,3 +41,16 @@ também o `CLAUDE.md` da raiz.
 - **CTAs para o produto devem apontar para `NEXT_PUBLIC_APP_URL`**, nunca
   hardcode o domínio — isso já é o padrão em `src/app/page.tsx`; mantenha
   ao adicionar novas páginas.
+
+## Calculadoras (`/calculadoras`)
+
+- Lógica em `@rsvp/calc` (pacote puro, testado); texto e SEO de cada
+  calculadora em `src/lib/calc-pages.ts`; posts ligados em
+  `src/content/calc-posts.ts`. Premissas citadas no texto vêm das
+  constantes do pacote — não escreva números à mão no texto.
+- SEO programático com moderação: páginas `para-N-…` só para os N de
+  `PAGINAS[tipo].ns`. Não gere centenas de páginas (conteúdo raso).
+- `<title>` até `SEO_TITLE_MAX` — o build falha se passar.
+- O botão de conversão monta o deep link em `src/lib/calc-links.ts`
+  (sempre sobre `NEXT_PUBLIC_APP_URL`).
+- Não escreva posts do blog no código: a pauta é escrita por uma pessoa.

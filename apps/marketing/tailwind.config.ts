@@ -27,6 +27,13 @@ const config: Config = {
           bright: "#FF8A4C",
         },
       },
+      // Mesmos tokens do app (as classes já eram usadas aqui sem efeito).
+      borderRadius: {
+        card: "20px",
+      },
+      boxShadow: {
+        card: "0 1px 2px rgba(23, 25, 27, 0.04), 0 8px 24px -12px rgba(23, 25, 27, 0.12)",
+      },
       fontFamily: {
         display: ["var(--font-display)", "serif"],
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],

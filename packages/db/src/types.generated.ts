@@ -156,6 +156,8 @@ export type Database = {
           allow_manual_checkin: boolean
           anti_penetra: boolean
           ask_age: boolean
+          calc_origem: string | null
+          calc_snapshot: Json | null
           child_age_limit: number | null
           created_at: string
           default_companions: number
@@ -178,6 +180,8 @@ export type Database = {
           allow_manual_checkin?: boolean
           anti_penetra?: boolean
           ask_age?: boolean
+          calc_origem?: string | null
+          calc_snapshot?: Json | null
           child_age_limit?: number | null
           created_at?: string
           default_companions?: number
@@ -200,6 +204,8 @@ export type Database = {
           allow_manual_checkin?: boolean
           anti_penetra?: boolean
           ask_age?: boolean
+          calc_origem?: string | null
+          calc_snapshot?: Json | null
           child_age_limit?: number | null
           created_at?: string
           default_companions?: number

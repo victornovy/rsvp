@@ -1,5 +1,6 @@
 # CI — roda em todo PR e em push na main.
-# - app: typecheck de todos os pacotes + build dos dois apps Next.js.
+# - app: typecheck de todos os pacotes, testes de packages/calc e build dos
+#   dois apps Next.js.
 # - migrations: sobe um Postgres limpo (Docker), aplica todas as migrações,
 #   garantindo que a sequência inteira em supabase/migrations funciona, e roda
 #   os testes de banco (pgTAP em supabase/tests/database + concorrência e
@@ -41,6 +42,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm typecheck
+
+      - name: Testes das calculadoras
+        run: pnpm --filter @rsvp/calc test
 
       # Valores falsos só para o build compilar — nenhum segredo real no CI.
       - name: Build app

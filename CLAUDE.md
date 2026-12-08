@@ -25,8 +25,9 @@ etc.) estão em [`docs/BACKLOG.md`](docs/BACKLOG.md) e **não devem ser
 implementadas a menos que explicitamente pedido**. Também fora de escopo por
 ora: domínio próprio (`custom_domain` saiu de venda; existe só no tipo e no
 banco para compras antigas) e envio automático em massa por WhatsApp.
-Testes automatizados existem só para o banco (`supabase/tests/`, rodam no
-CI); app e marketing ainda não têm.
+Testes automatizados existem para o banco (`supabase/tests/`) e para as
+calculadoras (`packages/calc`, `pnpm --filter @rsvp/calc test`), ambos no
+CI; app e marketing ainda não têm.
 
 ## Arquitetura
 
@@ -35,6 +36,7 @@ CI); app e marketing ainda não têm.
 /apps/marketing   → confirmapresenca.com.br       (landing, preços, blog — indexável)
 /packages/db      → client Supabase (browser/server/service) + tipos gerados
 /packages/pricing → catálogo de preços dos add-ons (fonte única p/ app e marketing)
+/packages/calc    → calculadoras de evento (funções puras, testes com vitest) p/ marketing e painel
 /packages/brand   → marca "Confirma Presença": nome, domínio, contato, ícone (fonte única)
 /supabase/migrations → schema SQL, RLS, triggers, storage bucket
 ```
@@ -59,6 +61,7 @@ pnpm --filter @rsvp/app typecheck
 pnpm build:app             # ou build:marketing
 pnpm db:types              # regenera packages/db/src/types.generated.ts
 pnpm db:test               # testes de banco (precisa de `supabase db start`)
+pnpm --filter @rsvp/calc test  # testes das calculadoras
 ```
 
 Migrações vivem em `/supabase/migrations/*.sql` e são aplicadas com
@@ -151,7 +154,9 @@ depois de qualquer bump.
     só tem `INSERT`/`UPDATE` **por coluna** — `is_paid`, `id`, timestamps
     e, depois de criado, `owner_id`/`public_token` são só da service role.
     Coluna nova que o organizador deve editar precisa entrar no grant (numa
-    migração nova). O trigger `events_enforce_plan_limits` impede
+    migração nova). `calc_snapshot`/`calc_origem` (calculadoras) só têm
+    grant de `INSERT`: gravados na criação, a partir do estado decodificado
+    e saneado por `@rsvp/calc` no servidor — nunca de texto livre do client. O trigger `events_enforce_plan_limits` impede
     `anon`/`authenticated` de subir `max_people` acima do teto contratado
     (`FREE_PEOPLE_LIMIT` = 25 em `packages/pricing`, ou o maior
     `people_limit` de um `scale` ativo). O trigger `guests_enforce_capacity`
@@ -204,8 +209,9 @@ depois de qualquer bump.
 14. **O anti-penetra é grátis por princípio de produto.** Não coloque QR /
     validação atrás de add-on pago; preços vivem só em `packages/pricing`.
 15. **Anúncios só onde não atrapalham.** `<AdSlot />` vive na página do
-    convidado, no `/dashboard`, no fim da página do evento e no blog do
-    marketing — nunca em formulários, login, pagamento, credencial,
+    convidado, no `/dashboard`, no fim da página do evento e no blog e nas
+    calculadoras do marketing (até 3 por página, nunca entre o resultado e
+    o convite para criar a lista) — nunca em formulários, login, pagamento, credencial,
     portaria ou nas páginas de conversão do marketing. No painel, somem se
     o organizador tem evento vigente com `remove_ads` (`organizerIsAdFree`,
     client autenticado/RLS — nunca service role).

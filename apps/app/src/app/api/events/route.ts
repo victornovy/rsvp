@@ -3,6 +3,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { apiError, apiOk, dbWriteError, planLimitError } from "@/lib/api-response";
 import { eventCreateSchema } from "@/lib/validation";
 import { FREE_PEOPLE_LIMIT } from "@/lib/pricing";
+import { decodificarEstado, estadoParaSnapshot } from "@rsvp/calc";
 
 export async function POST(request: Request) {
   const supabase = getSupabaseServerClient();
@@ -31,6 +32,10 @@ export async function POST(request: Request) {
     return planLimitError(FREE_PEOPLE_LIMIT);
   }
 
+  // Veio de uma calculadora do site: grava o cálculo saneado e a origem. A
+  // origem sai do tipo decodificado, nunca de um texto livre do client.
+  const calc = decodificarEstado(parsed.data.calc);
+
   const { data, error } = await supabase
     .from("events")
     .insert({
@@ -48,6 +53,8 @@ export async function POST(request: Request) {
       ask_age: parsed.data.ask_age,
       child_age_limit: parsed.data.child_age_limit ?? null,
       public_token: generateToken(),
+      // Só manda as colunas quando há cálculo (compatível com o banco antes da migração).
+      ...(calc ? { calc_snapshot: estadoParaSnapshot(calc), calc_origem: `calc-${calc.tipo}` } : {}),
     })
     .select()
     .single();

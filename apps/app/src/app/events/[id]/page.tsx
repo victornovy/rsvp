@@ -23,6 +23,7 @@ import { CapacityCard } from "@/components/upsell/CapacityCard";
 import { CheckoutReturn } from "@/components/upsell/CheckoutReturn";
 import { AgeSummaryCard } from "@/components/AgeSummaryCard";
 import { summarizeAges } from "@/lib/ages";
+import { CalcShoppingCard } from "@/components/CalcShoppingCard";
 
 const STATUS_LABEL: Record<string, string> = {
   active: "Ativo",
@@ -224,6 +225,18 @@ export default async function EventDetailPage({
             antiPenetra={event.anti_penetra}
           />
           {ageSummary && <AgeSummaryCard summary={ageSummary} />}
+          {event.status !== "cancelled" && (
+            <CalcShoppingCard
+              snapshot={event.calc_snapshot}
+              confirmed={confirmedCount}
+              // Só divide adultos/crianças se todos os confirmados informaram a idade.
+              split={
+                ageSummary && ageSummary.unknown === 0
+                  ? { adultos: ageSummary.adults, criancas: ageSummary.children }
+                  : undefined
+              }
+            />
+          )}
         </section>
 
         <section className="mt-8">

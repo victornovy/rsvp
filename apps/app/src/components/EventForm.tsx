@@ -15,6 +15,16 @@ import { startCheckout } from "@/lib/checkout-client";
 import { trackFunnel, trackShownOnce } from "@/lib/funnel";
 import { DEFAULT_CHILD_AGE_LIMIT } from "@/lib/ages";
 
+/** Valores iniciais vindos de uma calculadora do site (só na criação). */
+export interface EventPrefill {
+  title: string;
+  /** Pessoas do cálculo. */
+  people: number;
+  /** Estado da calculadora (base64url), enviado como está para a API. */
+  calc: string;
+  calcLabel: string;
+}
+
 interface EventFormProps {
   mode: "create" | "edit";
   event?: Event;
@@ -24,6 +34,7 @@ interface EventFormProps {
    * valor que vai ser recusado.
    */
   peopleCap: number;
+  prefill?: EventPrefill;
 }
 
 function toLocalDateTimeInput(iso?: string) {
@@ -69,10 +80,10 @@ function FormSection({
   );
 }
 
-export function EventForm({ mode, event, peopleCap }: EventFormProps) {
+export function EventForm({ mode, event, peopleCap, prefill }: EventFormProps) {
   const router = useRouter();
   const toast = useToast();
-  const [title, setTitle] = useState(event?.title ?? "");
+  const [title, setTitle] = useState(event?.title ?? prefill?.title ?? "");
   const [eventDate, setEventDate] = useState(toLocalDateTimeInput(event?.event_date));
   const [location, setLocation] = useState(event?.location ?? "");
   const [description, setDescription] = useState(event?.description ?? "");
@@ -82,8 +93,10 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
   // O campo aceita valores acima do teto: em vez de travar em silêncio,
   // mostramos a oferta de mais vagas (o servidor e o banco nunca gravam
   // acima do teto; quem sobe o limite é o webhook do pagamento).
+  // O número da calculadora entra limitado ao teto: a oferta de mais vagas
+  // só aparece se o próprio organizador aumentar o campo (nunca sozinha).
   const [maxPeople, setMaxPeople] = useState(
-    Math.min(event?.max_people ?? FREE_PEOPLE_LIMIT, maxPeopleCeiling),
+    Math.min(event?.max_people ?? (prefill ? Math.max(1, prefill.people) : FREE_PEOPLE_LIMIT), maxPeopleCeiling),
   );
   const clampPeople = (n: number) =>
     Math.min(100000, Math.max(1, Number.isFinite(n) ? Math.trunc(n) : 1));
@@ -184,6 +197,7 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
         allow_manual_checkin: antiPenetra && allowManualCheckin,
         ask_age: askAge,
         child_age_limit: childAgeLimit,
+        ...(mode === "create" && prefill ? { calc: prefill.calc } : {}),
       };
 
       const url = mode === "create" ? "/api/events" : `/api/events/${event!.id}`;
@@ -275,6 +289,15 @@ export function EventForm({ mode, event, peopleCap }: EventFormProps) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5 pb-24">
+      {mode === "create" && prefill && (
+        <p className="rounded-2xl border border-line bg-card px-4 py-3 text-sm text-ink-muted">
+          <strong className="font-semibold text-ink">Calculadora de {prefill.calcLabel.toLowerCase()}:</strong>{" "}
+          você calculou para {prefill.people} {prefill.people === 1 ? "pessoa" : "pessoas"}. O cálculo fica
+          salvo no evento, e no painel dá para refazer a lista de compras para quem confirmar.
+          {prefill.people > peopleCap &&
+            ` Neste plano o evento começa com até ${peopleCap} pessoas — ajuste o máximo abaixo se precisar.`}
+        </p>
+      )}
       <FormSection eyebrow="Passo 1" title="Detalhes do evento">
         <div>
           <label className={fieldLabel}>Título</label>
