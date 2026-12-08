@@ -36,6 +36,7 @@ dispara a mensagem manualmente, só que já pronta).
 /apps/marketing   → confirmapresenca.com.br       (landing, blog e páginas institucionais — indexável)
 /packages/db      → client Supabase (browser/server/service) + tipos gerados
 /packages/pricing → catálogo de preços dos add-ons, compartilhado entre app e marketing
+/packages/calc    → lógica das calculadoras de evento (funções puras + testes), usada pelo marketing e pelo painel
 /packages/brand   → nome, tagline, domínio, e-mail de contato e geometria do ícone
 /docs/brand       → logo (SVG com texto em contorno), ícone e PNG 180px
 /supabase/migrations → schema SQL, RLS, triggers, storage bucket
@@ -219,7 +220,7 @@ todas as respostas, reforçando o noindex do produto.
 
 | O quê | Onde | Quando |
 |---|---|---|
-| Typecheck + build dos dois apps | `.github/workflows/ci.yml` (job `app`) | todo PR e push na `main` |
+| Typecheck + testes de `packages/calc` + build dos dois apps | `.github/workflows/ci.yml` (job `app`) | todo PR e push na `main` |
 | Migrações aplicam num Postgres limpo | `.github/workflows/ci.yml` (job `migrations`, `supabase db start` em Docker) | todo PR e push na `main` |
 | Migrações pendentes em produção (dry-run) | `.github/workflows/supabase-dry-run.yml` (environment `production`) | PRs do próprio repo que alterem `supabase/migrations/**` |
 | Deploy do banco (`supabase db push --remote`) | `.github/workflows/supabase-deploy.yml` | push na `main` que altere `supabase/migrations/**`, ou manual (aba Actions) |
@@ -672,6 +673,46 @@ cada pessoa informa a idade na data do evento (não a data de nascimento —
 menos dado pessoal, sobretudo de crianças), e o painel mostra adultos x
 crianças até a idade escolhida (`child_age_limit`, padrão 5) entre os
 confirmados; o CSV ganha as colunas `idade` e `faixa`.
+
+## Calculadoras de evento
+
+Seção pública `/calculadoras` no site de marketing: churrasco, festa
+infantil, bebidas, quantos convidados vão, casamento e chá de fraldas, cada
+uma com página interativa e — churrasco, festa infantil, bebidas e
+casamento — páginas pré-calculadas para alguns números
+(`/calculadoras/churrasco/para-20-pessoas`; só os N listados em
+`apps/marketing/src/lib/calc-pages.ts`, o resto é 404). Objetivo: tráfego
+orgânico, receita de anúncio e, principalmente, levar quem calculou a criar
+a lista de confirmação.
+
+- **Lógica** em `packages/calc` (`@rsvp/calc`): funções puras com as
+  premissas em constantes nomeadas no topo de cada arquivo, preços de
+  referência em `precos.ts` (`PRECOS_REFERENCIA`, mostrado em toda página —
+  atualize a data ao revisar os valores). Testes: `pnpm --filter @rsvp/calc test`.
+- **Páginas** estáticas com o resultado inicial já no HTML; o recálculo roda
+  no navegador. Texto (intro, "como calculamos", FAQ) escrito uma vez por
+  calculadora em `calc-pages.ts` e montado com os números do cálculo.
+  JSON-LD `WebApplication`, `FAQPage` e `BreadcrumbList`; imagem OG com o
+  destaque; tudo no `sitemap.xml`. Até 3 anúncios por página, nunca entre o
+  resultado e o convite para criar a lista.
+- **Deep link**: "Criar lista de confirmação" abre
+  `app/events/new?tipo=…&convidados=…&origem=calc-<tipo>&calc=<base64url>`.
+  O formulário pré-preenche título e número de pessoas (limitado ao teto do
+  plano — a oferta de mais vagas só aparece se o organizador aumentar o
+  campo). Ao salvar, a API decodifica e saneia `calc` e grava
+  `events.calc_snapshot` + `events.calc_origem` (migração
+  `20261210000000_calc_snapshot.sql`; só no insert, sem grant de update).
+- **Painel do evento**: com snapshot, o card "Lista de compras" mostra o
+  cálculo original e recalcula para os confirmados (usando adultos x
+  crianças se o evento pergunta a idade de todos); sem snapshot, leva à
+  calculadora.
+- **Posts do blog** ligados a cada calculadora em
+  `apps/marketing/src/content/calc-posts.ts` — os slugs da pauta já estão
+  listados e aparecem sozinhos quando o post é publicado com esse slug.
+- **Métricas** (Plausible, sem cookies): `calc_view`, `calc_submit`,
+  `calc_share`, `calc_rsvp_click`, `calc_related_post_click`. A conversão
+  em evento criado se mede no banco:
+  `select calc_origem, count(*) from events where calc_origem is not null group by 1`.
 
 ## Funcionalidades entregues
 

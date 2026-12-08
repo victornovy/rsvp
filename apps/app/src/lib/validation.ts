@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_ESTADO_CHARS } from "@rsvp/calc";
 import { FREE_PEOPLE_LIMIT, PURCHASABLE_ADDONS } from "@/lib/pricing";
 import { CLIENT_FUNNEL_STEPS, FUNNEL_PLACEMENTS } from "@/lib/funnel";
 import { normalizePhone } from "@/lib/phone";
@@ -26,7 +27,7 @@ const phone = z
     return normalized;
   });
 
-export const eventCreateSchema = z.object({
+const eventFieldsSchema = z.object({
   title: z.string().trim().min(1, "Título é obrigatório").max(200),
   description: z.string().trim().max(5000).optional().nullable(),
   event_date: z.string().datetime({ offset: true }).or(z.string().min(1)),
@@ -42,7 +43,17 @@ export const eventCreateSchema = z.object({
   whatsapp_message_template: z.string().trim().max(1000).optional().nullable(),
 });
 
-export const eventUpdateSchema = eventCreateSchema.partial();
+export const eventCreateSchema = eventFieldsSchema.extend({
+  /**
+   * Estado da calculadora (base64url, deep link de /calculadoras no
+   * marketing). Só na criação; o servidor decodifica e saneia com
+   * `decodificarEstado` — um valor inválido é ignorado, não bloqueia o evento.
+   */
+  calc: z.string().max(MAX_ESTADO_CHARS).optional().nullable(),
+});
+
+/** Edição: os mesmos campos, todos opcionais — o cálculo não muda depois de criado. */
+export const eventUpdateSchema = eventFieldsSchema.partial();
 
 export const rsvpConfirmSchema = z.object({
   name: z.string().trim().min(1, "Nome é obrigatório").max(200),

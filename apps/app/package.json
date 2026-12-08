@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@rsvp/brand": "workspace:*",
+    "@rsvp/calc": "workspace:*",
     "@rsvp/db": "workspace:*",
     "@rsvp/pricing": "workspace:*",
     "@supabase/ssr": "^0.12.3",

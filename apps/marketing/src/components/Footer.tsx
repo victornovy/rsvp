@@ -4,6 +4,7 @@ import { Logo } from "./Logo";
 
 const LINKS = [
   { href: "/precos", label: "Preços" },
+  { href: "/calculadoras", label: "Calculadoras" },
   { href: "/blog", label: "Blog" },
   { href: "/sobre", label: "Sobre" },
   { href: "/contato", label: "Contato" },
@@ -12,7 +13,7 @@ const LINKS = [
 
 export function Footer() {
   return (
-    <footer className="border-t border-line px-4 py-10 sm:px-6">
+    <footer className="print:hidden border-t border-line px-4 py-10 sm:px-6">
       <div className="mx-auto flex max-w-5xl flex-col items-center gap-4 text-center sm:flex-row sm:justify-between sm:text-left">
         <Logo />
         <nav className="flex flex-wrap justify-center gap-4 text-sm text-ink-muted">

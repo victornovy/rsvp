@@ -1,3 +1,7 @@
 packages:
   - "apps/*"
   - "packages/*"
+# esbuild (via vitest, em packages/calc) traz o binário pelo pacote opcional
+# da plataforma; o script de instalação dele não é necessário.
+allowBuilds:
+  esbuild: false
