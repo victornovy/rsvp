@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import Script from "next/script";
 
 declare global {
   interface Window {
@@ -18,7 +17,8 @@ declare global {
  *
  * Sem `NEXT_PUBLIC_ADSENSE_CLIENT` não renderiza nada. O espaço é reservado
  * (sem salto de layout, que pesa no Core Web Vitals) e some se o AdSense
- * não tiver anúncio para servir.
+ * não tiver anúncio para servir. O script do AdSense vem do `<head>` do
+ * layout raiz (`app/layout.tsx`), em todas as páginas.
  */
 export function AdSlot({ className = "my-10" }: { className?: string }) {
   const client = process.env.NEXT_PUBLIC_ADSENSE_CLIENT;
@@ -38,12 +38,6 @@ export function AdSlot({ className = "my-10" }: { className?: string }) {
 
   return (
     <aside className={`ad-slot print:hidden ${className}`} aria-label="Publicidade">
-      <Script
-        async
-        src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}`}
-        crossOrigin="anonymous"
-        strategy="afterInteractive"
-      />
       <p className="mb-1.5 text-center font-mono text-[10px] uppercase tracking-widest text-ink-faint">
         Publicidade
       </p>

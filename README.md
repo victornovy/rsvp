@@ -488,7 +488,11 @@ páginas de conversão do marketing (home, preços, contato) — telas de ação
 onde clique acidental atrapalha e a política do AdSense não recomenda.
 O bloco tem rótulo "Publicidade", reserva altura (sem salto de layout) e
 some se o AdSense não tiver anúncio para servir. O script carrega
-assíncrono (`afterInteractive`), sem atrasar a página.
+assíncrono, sem atrasar a página. No marketing ele fica no `<head>` de
+**todas** as páginas (o AdSense procura o código na home para verificar o
+site), mas só há anúncio onde existe `<AdSlot />` — por isso os
+**Anúncios automáticos ficam desligados** no painel do AdSense. No app, o
+script só carrega junto com o `<AdSlot />`.
 
 **6. Upsell e painel.**
    - **Formulário do evento** (`EventForm.tsx`): pedir mais pessoas que o
