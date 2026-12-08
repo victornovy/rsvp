@@ -47,14 +47,25 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "invalid signature" }, { status: 401 });
   }
 
-  const payment = await fetchMercadoPagoPayment(String(dataId)).catch((err) => {
-    console.error("[webhook] falha ao consultar pagamento:", err instanceof Error ? err.message : "erro desconhecido");
-    return null;
-  });
+  const lookup = await fetchMercadoPagoPayment(String(dataId)).then(
+    (payment) => ({ payment, status: 200 }),
+    (err: unknown) => ({ payment: null, status: mercadoPagoErrorStatus(err), err }),
+  );
 
-  if (!payment) {
+  if (!lookup.payment) {
+    // Pagamento que não existe na nossa conta (404) ou id inválido (400): é
+    // o caso da "notificação de teste" do painel do Mercado Pago, que manda
+    // um id fictício. Não há o que liberar; tentar de novo não muda nada.
+    if (lookup.status === 400 || lookup.status === 404) {
+      console.warn(`[webhook] pagamento ${String(dataId)} não encontrado (${lookup.status}) — ignorado.`);
+      return NextResponse.json({ received: true });
+    }
+    // Credencial errada (401/403), erro do Mercado Pago ou de rede: 502 para
+    // o Mercado Pago reenviar depois.
+    console.error(`[webhook] falha ao consultar pagamento (${lookup.status ?? "sem status"}):`, describeError(lookup.err));
     return NextResponse.json({ error: "payment lookup failed" }, { status: 502 });
   }
+  const payment = lookup.payment;
   if (payment.id === undefined) {
     return NextResponse.json({ received: true });
   }
@@ -73,4 +84,20 @@ export async function POST(request: Request) {
   }
 
   return NextResponse.json({ received: true });
+}
+
+/** O SDK do Mercado Pago lança o corpo JSON do erro (`{ status, message }`), não um `Error`. */
+function mercadoPagoErrorStatus(err: unknown): number | undefined {
+  if (typeof err === "object" && err !== null && "status" in err && typeof err.status === "number") {
+    return err.status;
+  }
+  return undefined;
+}
+
+function describeError(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (typeof err === "object" && err !== null && "message" in err && typeof err.message === "string") {
+    return err.message;
+  }
+  return "erro desconhecido";
 }
