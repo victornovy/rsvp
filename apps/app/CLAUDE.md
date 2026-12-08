@@ -23,7 +23,10 @@ as regras de segurança de lá se aplicam integralmente aqui.
   `INVITE_ONLY` — o convidado não cria nome nem troca o nome cadastrado.
 - `noindex, nofollow` global (`layout.tsx` + `robots.ts`) — este app **não
   deve ser indexado**. Se adicionar novas rotas públicas, não remova esse
-  bloqueio.
+  bloqueio. A única exceção no `robots.ts` é o robô do AdSense
+  (`Mediapartners-Google`) em `/e/`, para anúncios relacionados ao conteúdo
+  (ele não indexa). Não libere páginas com dados pessoais (`/c/`, credencial,
+  portaria).
 
 ## Dois clients Supabase — não os confunda
 
