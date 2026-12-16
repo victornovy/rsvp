@@ -31,6 +31,8 @@ const organizationJsonLd = {
   description: SITE_DESCRIPTION,
 };
 
+const adsenseClient = process.env.NEXT_PUBLIC_ADSENSE_CLIENT;
+
 export default function RootLayout({
   children,
 }: {
@@ -38,6 +40,23 @@ export default function RootLayout({
 }) {
   return (
     <html lang="pt-BR" className={`${fraunces.variable} ${jakarta.variable} ${plexMono.variable}`}>
+      {adsenseClient ? (
+        <head>
+          {/*
+            Script do AdSense no <head> de todas as páginas, como o AdSense
+            pede: ele procura o código na home para verificar o site e servir
+            anúncios. Só carrega a biblioteca — anúncio só aparece onde há
+            <AdSlot /> (blog, calculadoras). Mantenha os "Anúncios
+            automáticos" DESLIGADOS no painel do AdSense, senão ele injeta
+            anúncios na home/preços/contato (ver regra 15 do CLAUDE.md).
+          */}
+          <script
+            async
+            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsenseClient}`}
+            crossOrigin="anonymous"
+          />
+        </head>
+      ) : null}
       <body className="flex min-h-screen flex-col bg-paper font-sans text-ink antialiased">
         <JsonLd data={organizationJsonLd} />
         <Header />
