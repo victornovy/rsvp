@@ -685,7 +685,10 @@ infantil, bebidas, quantos convidados vão, casamento e chá de fraldas, cada
 uma com página interativa e — churrasco, festa infantil, bebidas e
 casamento — páginas pré-calculadas para alguns números
 (`/calculadoras/churrasco/para-20-pessoas`; só os N listados em
-`apps/marketing/src/lib/calc-pages.ts`, o resto é 404). Objetivo: tráfego
+`apps/marketing/src/lib/calc-pages.ts`, o resto é 404). As pré-calculadas
+são `noindex, follow` e ficam fora do sitemap: o texto é quase igual ao da
+calculadora principal e o AdSense recusou o site por "conteúdo de baixo
+valor" com elas indexadas. Objetivo: tráfego
 orgânico, receita de anúncio e, principalmente, levar quem calculou a criar
 a lista de confirmação.
 
@@ -697,7 +700,7 @@ a lista de confirmação.
   no navegador. Texto (intro, "como calculamos", FAQ) escrito uma vez por
   calculadora em `calc-pages.ts` e montado com os números do cálculo.
   JSON-LD `WebApplication`, `FAQPage` e `BreadcrumbList`; imagem OG com o
-  destaque; tudo no `sitemap.xml`. Até 3 anúncios por página, nunca entre o
+  destaque; as principais no `sitemap.xml`. Até 3 anúncios por página, nunca entre o
   resultado e o convite para criar a lista.
 - **Deep link**: "Criar lista de confirmação" abre
   `app/events/new?tipo=…&convidados=…&origem=calc-<tipo>&calc=<base64url>`.

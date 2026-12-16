@@ -50,6 +50,10 @@ também o `CLAUDE.md` da raiz.
   constantes do pacote — não escreva números à mão no texto.
 - SEO programático com moderação: páginas `para-N-…` só para os N de
   `PAGINAS[tipo].ns`. Não gere centenas de páginas (conteúdo raso).
+  Elas são `noindex, follow` e ficam fora do sitemap (`calcMetadata`,
+  `sitemap.ts`): o texto é quase igual ao da principal e o AdSense recusou o
+  site por "conteúdo de baixo valor". Só volte a indexá-las se cada uma
+  ganhar texto próprio de verdade.
 - `<title>` até `SEO_TITLE_MAX` — o build falha se passar.
 - O botão de conversão monta o deep link em `src/lib/calc-links.ts`
   (sempre sobre `NEXT_PUBLIC_APP_URL`).
