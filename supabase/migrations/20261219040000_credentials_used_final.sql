@@ -26,6 +26,8 @@ $$;
 
 revoke execute on function public.enforce_credential_used_final() from public, anon, authenticated;
 
+-- Idempotente: pode ter sido aplicada à mão no SQL Editor antes do merge.
+drop trigger if exists credentials_used_final on public.credentials;
 create trigger credentials_used_final
   before update of status on public.credentials
   for each row execute function public.enforce_credential_used_final();
