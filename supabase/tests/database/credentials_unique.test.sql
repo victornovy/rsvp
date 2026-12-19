@@ -26,13 +26,6 @@ select throws_ok(
      values ('20000000-0000-0000-0000-0000000000f1', '50000000-0000-0000-0000-0000000000f1', 'qr-2') $$,
   '23505', null, 'segunda credencial ativa para a mesma pessoa é recusada');
 
-update public.credentials set status = 'used' where qr_token = 'qr-1';
-
-select throws_ok(
-  $$ insert into public.credentials (event_id, guest_id, qr_token)
-     values ('20000000-0000-0000-0000-0000000000f1', '50000000-0000-0000-0000-0000000000f1', 'qr-3') $$,
-  '23505', null, 'quem já entrou (credencial usada) não ganha outra');
-
 update public.credentials set status = 'revoked' where qr_token = 'qr-1';
 
 select lives_ok(
@@ -40,14 +33,21 @@ select lives_ok(
      values ('20000000-0000-0000-0000-0000000000f1', '50000000-0000-0000-0000-0000000000f1', 'qr-4') $$,
   'reemissão: depois de revogar, uma nova é criada');
 
+select throws_ok(
+  $$ update public.credentials set status = 'active' where qr_token = 'qr-1' $$,
+  '23505', null, 'reativar uma revogada com outra válida existente é recusado');
+
+update public.credentials set status = 'used' where qr_token = 'qr-4';
+
+select throws_ok(
+  $$ insert into public.credentials (event_id, guest_id, qr_token)
+     values ('20000000-0000-0000-0000-0000000000f1', '50000000-0000-0000-0000-0000000000f1', 'qr-3') $$,
+  '23505', null, 'quem já entrou (credencial usada) não ganha outra');
+
 select is(
   (select count(*)::int from public.credentials
     where guest_id = '50000000-0000-0000-0000-0000000000f1' and status <> 'revoked'),
   1, 'fica uma única credencial válida');
-
-select throws_ok(
-  $$ update public.credentials set status = 'active' where qr_token = 'qr-1' $$,
-  '23505', null, 'reativar uma revogada com outra válida existente é recusado');
 
 select * from finish();
 rollback;

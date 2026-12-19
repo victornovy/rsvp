@@ -13,6 +13,7 @@ export type ApiErrorCode =
   | "INVITE_CANCELLED"
   | "COMPANION_LIMIT"
   | "NOT_CONFIRMED"
+  | "CREDENTIAL_USED"
   | "INTERNAL_ERROR";
 
 export function apiError(code: ApiErrorCode, message: string, status: number) {
@@ -47,6 +48,9 @@ export const DB_ERROR = {
   INVITE_ONLY: "RS403",
   INVITE_CANCELLED: "RS410",
   NOT_CONFIRMED: "RS412",
+  // Credencial que já passou pela portaria não volta atrás (migração
+  // 20261219040000_credentials_used_final.sql).
+  CREDENTIAL_USED: "RS423",
   COMPANION_LIMIT: "RS422",
   // Padrão do Postgres para "nenhuma linha" (respond_invite: convite não
   // encontrado ou de outro organizador).
@@ -55,6 +59,9 @@ export const DB_ERROR = {
   // coluna em events, mesma migração).
   INSUFFICIENT_PRIVILEGE: "42501",
 } as const;
+
+export const CREDENTIAL_USED_MESSAGE =
+  "Esta pessoa já entrou no evento: a credencial usada não pode ser revogada nem reemitida.";
 
 export function hasDbErrorCode(err: unknown, code: string): boolean {
   return !!err && typeof err === "object" && "code" in err && (err as { code: unknown }).code === code;
@@ -113,6 +120,9 @@ export function dbWriteError(context: string, err: unknown) {
   }
   if (hasDbErrorCode(err, DB_ERROR.NOT_CONFIRMED)) {
     return apiError("NOT_CONFIRMED", "Esta pessoa não está com presença confirmada.", 409);
+  }
+  if (hasDbErrorCode(err, DB_ERROR.CREDENTIAL_USED)) {
+    return apiError("CREDENTIAL_USED", CREDENTIAL_USED_MESSAGE, 409);
   }
   if (hasDbErrorCode(err, DB_ERROR.NO_DATA_FOUND)) {
     return apiError("NOT_FOUND", "Convite não encontrado.", 404);

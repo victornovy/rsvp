@@ -1,6 +1,6 @@
 import { generateToken } from "@rsvp/db";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { apiError, apiOk, dbWriteError, internalError } from "@/lib/api-response";
+import { CREDENTIAL_USED_MESSAGE, apiError, apiOk, dbWriteError, internalError } from "@/lib/api-response";
 
 export async function POST(
   _request: Request,
@@ -28,6 +28,11 @@ export async function POST(
   if (!old) {
     return apiError("NOT_FOUND", "Credencial não encontrada.", 404);
   }
+  // Quem já entrou não ganha QR novo: seria uma segunda entrada. O banco
+  // também recusa (RS423); isto só dá a mensagem antes de tentar.
+  if (old.status === "used") {
+    return apiError("CREDENTIAL_USED", CREDENTIAL_USED_MESSAGE, 409);
+  }
 
   const { error: revokeError } = await supabase
     .from("credentials")
@@ -35,7 +40,7 @@ export async function POST(
     .eq("id", old.id);
 
   if (revokeError) {
-    return internalError("/api/credentials/[id]/reissue", revokeError);
+    return dbWriteError("/api/credentials/[id]/reissue", revokeError);
   }
 
   const { data: created, error: createError } = await supabase

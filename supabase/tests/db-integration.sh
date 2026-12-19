@@ -11,6 +11,8 @@
 #   4. Dois acompanhantes simultâneos na última vaga da cota de um convite
 #      (modo lista): o segundo espera o primeiro (trava do titular) e é
 #      recusado com RS422.
+#   5. Duas portarias lendo o mesmo QR ao mesmo tempo (anti-penetra): só uma
+#      libera a entrada; a outra espera e recebe "já usado".
 #
 # Precisa do banco local no ar (`supabase db start`). Grava fixtures de
 # verdade (commit) e apaga tudo no fim.
@@ -150,3 +152,46 @@ grep -q "companion limit reached" <<<"$session_b" \
 companions="$(psql_q -c "select count(*) from public.guests where main_guest_id = '$MAIN_ID'")"
 [ "$companions" = "1" ] || fail "esperava 1 acompanhante, há $companions"
 echo "ok 4 - acompanhantes simultâneos na última vaga da cota: só um entra (o segundo esperou ${waited_ms}ms)"
+
+# 5) mesmo QR lido em duas portarias ao mesmo tempo ---------------------------
+
+QR_EVENT_ID="30000000-0000-0000-0000-0000000000c3"
+QR_GUEST_ID="40000000-0000-0000-0000-0000000000c3"
+psql_q <<SQL >/dev/null
+insert into public.events (id, owner_id, title, event_date, public_token, max_people, anti_penetra)
+  values ('$QR_EVENT_ID', '$USER_ID', 'race-qr', now(), 'race-$QR_EVENT_ID', 10, true);
+insert into public.guests (id, event_id, name, response, guest_token)
+  values ('$QR_GUEST_ID', '$QR_EVENT_ID', 'Penetra', 'yes', 'race-qr-guest');
+insert into public.credentials (event_id, guest_id, qr_token)
+  values ('$QR_EVENT_ID', '$QR_GUEST_ID', 'race-qr-token');
+insert into public.access_links (event_id, token) values
+  ('$QR_EVENT_ID', 'race-door-1'), ('$QR_EVENT_ID', 'race-door-2');
+SQL
+
+# Portaria 1 lê o QR e segura a transação aberta por 2s.
+door_1_out="$(mktemp)"
+psql_q <<SQL >"$door_1_out" &
+set role service_role;
+begin;
+select public.checkin_credential('race-qr-token', 'race-door-1') ->> 'result';
+select pg_sleep(2);
+commit;
+SQL
+session_a=$!
+
+sleep 0.5
+
+start=$(date +%s%N)
+door_2="$(psql_q -c "set role service_role" \
+  -c "select public.checkin_credential('race-qr-token', 'race-door-2') ->> 'result'" 2>&1 || true)"
+waited_ms=$(( ($(date +%s%N) - start) / 1000000 ))
+wait "$session_a"
+door_1="$(grep -E '^[a-z_]+$' "$door_1_out" | head -1)"
+rm -f "$door_1_out"
+
+[ "$door_1" = "valid" ] || fail "a primeira leitura deveria liberar; saída: $door_1"
+grep -qx "already_used" <<<"$door_2" \
+  || fail "a segunda leitura simultânea deveria dar já usado; saída: $door_2"
+[ "$waited_ms" -ge 1000 ] \
+  || fail "a segunda leitura deveria esperar a primeira (esperou ${waited_ms}ms)"
+echo "ok 5 - mesmo QR em duas portarias ao mesmo tempo: só uma libera (a outra esperou ${waited_ms}ms)"
