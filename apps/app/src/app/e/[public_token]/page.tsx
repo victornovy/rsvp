@@ -7,6 +7,7 @@ import { CalendarIcon, PinIcon } from "@/components/icons";
 import { AdSlot } from "@/components/AdSlot";
 import { BRAND_NAME } from "@rsvp/brand";
 import { getEffectiveMaxPeople, hasActiveAddon } from "@/lib/addons";
+import { formatInEventTimeZone } from "@/lib/dates";
 
 // Página pública, mas com token de acesso — nunca deve ser indexada, mesmo
 // já havendo noindex global no layout raiz (defesa em profundidade).
@@ -15,10 +16,10 @@ export const metadata: Metadata = {
 };
 
 function formatDate(iso: string) {
-  return new Intl.DateTimeFormat("pt-BR", {
+  return formatInEventTimeZone(iso, {
     dateStyle: "full",
     timeStyle: "short",
-  }).format(new Date(iso));
+  });
 }
 
 export default async function PublicEventPage({

@@ -12,15 +12,7 @@ export async function ensureCredential(
   eventId: string,
   guestId: string,
 ): Promise<Credential> {
-  const { data: existing } = await supabase
-    .from("credentials")
-    .select("*")
-    .eq("guest_id", guestId)
-    .neq("status", "revoked")
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
+  const existing = await findValidCredential(supabase, guestId);
   if (existing) return existing;
 
   const { data: created, error } = await supabase
@@ -29,8 +21,33 @@ export async function ensureCredential(
     .select()
     .single();
 
-  if (error) throw error;
+  if (error) {
+    // Outra requisição criou a credencial entre a busca e o insert: o índice
+    // credentials_one_valid_per_guest só deixa uma válida por pessoa.
+    if (error.code === "23505") {
+      const winner = await findValidCredential(supabase, guestId);
+      if (winner) return winner;
+    }
+    throw error;
+  }
   return created;
+}
+
+async function findValidCredential(
+  supabase: SupabaseClient<Database>,
+  guestId: string,
+): Promise<Credential | null> {
+  const { data, error } = await supabase
+    .from("credentials")
+    .select("*")
+    .eq("guest_id", guestId)
+    .neq("status", "revoked")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data;
 }
 
 /**

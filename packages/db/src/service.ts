@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { getSupabaseUrl } from "./env";
 import type { Database } from "./types.generated";
+import { noStoreFetch } from "./no-store-fetch";
 
 /**
  * Service-role client (secret key, `sb_secret_...`). Bypasses RLS entirely.
@@ -26,6 +27,7 @@ export function createSupabaseServiceClient() {
         autoRefreshToken: false,
         persistSession: false,
       },
+      global: { fetch: noStoreFetch },
     },
   );
 }

@@ -19,6 +19,7 @@ import { ADDON_INCLUDES } from "@/components/upsell/AddonReviewSheet";
 import { startCheckout } from "@/lib/checkout-client";
 import { BILLING_CHANGED_EVENT, OPEN_TIERS_EVENT, type OpenTiersDetail } from "@/lib/plan-events";
 import type { EventAddon, Payment } from "@rsvp/db";
+import { formatInEventTimeZone } from "@/lib/dates";
 
 interface Billing {
   baseMaxPeople: number;
@@ -221,9 +222,7 @@ export function PlanPanel({ eventId, eventTitle }: { eventId: string; eventTitle
                     {ADDON_LABELS[payment.addon as AddonId] ?? payment.addon}
                   </p>
                   <p className="text-xs text-ink-faint">
-                    {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(
-                      new Date(payment.created_at),
-                    )}
+                    {formatInEventTimeZone(payment.created_at, { dateStyle: "short", timeStyle: "short" })}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">

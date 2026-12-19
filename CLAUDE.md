@@ -82,6 +82,9 @@ migração já aplicada em produção — crie uma nova.
   responda com mensagem genérica.
 - Validação de entrada com `zod` em toda rota que recebe body (`apps/app/src/lib/validation.ts`).
   Nenhum Route Handler deve confiar em `request.json()` sem parsear.
+- Datas e horas exibidas ou exportadas passam por `formatInEventTimeZone`
+  (`apps/app/src/lib/dates.ts`, fuso de Brasília). `Intl` sem `timeZone`
+  formata em UTC no servidor (Netlify) e adianta o horário em 3h.
 - Não adicione dependências novas sem necessidade clara; ao adicionar,
   confirme que a versão é compatível com o restante do stack (ver
   "Armadilha de versão" abaixo).

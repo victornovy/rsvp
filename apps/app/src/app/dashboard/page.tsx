@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PlusIcon, TicketIcon } from "@/components/icons";
 import { AdSlot } from "@/components/AdSlot";
 import { organizerIsAdFree } from "@/lib/ads";
+import { formatInEventTimeZone } from "@/lib/dates";
 
 const STATUS_LABEL: Record<string, string> = {
   active: "Ativo",
@@ -17,11 +18,10 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 function dateParts(iso: string) {
-  const date = new Date(iso);
   return {
-    day: new Intl.DateTimeFormat("pt-BR", { day: "2-digit" }).format(date),
-    month: new Intl.DateTimeFormat("pt-BR", { month: "short" }).format(date).replace(".", ""),
-    time: new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" }).format(date),
+    day: formatInEventTimeZone(iso, { day: "2-digit" }),
+    month: formatInEventTimeZone(iso, { month: "short" }).replace(".", ""),
+    time: formatInEventTimeZone(iso, { hour: "2-digit", minute: "2-digit" }),
   };
 }
 

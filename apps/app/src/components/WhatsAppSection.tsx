@@ -8,6 +8,7 @@ import { formatPhone } from "@/lib/phone";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { WhatsAppOffer } from "@/components/upsell/WhatsAppOffer";
+import { formatInEventTimeZone } from "@/lib/dates";
 
 interface WhatsAppSectionProps {
   eventId: string;
@@ -27,9 +28,7 @@ interface WhatsAppSectionProps {
 }
 
 function formatEventDate(iso: string) {
-  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeStyle: "short" }).format(
-    new Date(iso),
-  );
+  return formatInEventTimeZone(iso, { dateStyle: "long", timeStyle: "short" });
 }
 
 export function WhatsAppSection({

@@ -54,6 +54,24 @@ export async function PATCH(
     );
   }
 
+  // A resposta do titular vale para o grupo que ele confirmou: quem desiste
+  // libera as vagas dos acompanhantes também (e o QR deles deixa de valer,
+  // pelo trigger guests_after_change); quem volta a ir traz o grupo de volta.
+  // Um link de acompanhante muda só a própria resposta.
+  let companionIds: string[] = [];
+  if (!guest.main_guest_id) {
+    const { data: companions, error: companionsError } = await supabase
+      .from("guests")
+      .select("id, response")
+      .eq("main_guest_id", guest.id)
+      .eq("event_id", event.id);
+    if (companionsError) {
+      return internalError("/api/rsvp/[public_token]/response/[guestToken]", companionsError);
+    }
+    companionIds = (companions ?? []).map((c) => c.id);
+  }
+  const partyIds = [guest.id, ...companionIds];
+
   if (parsed.data.response === "yes" && guest.response !== "yes") {
     if (event.status !== "active") {
       return apiError("EVENT_CANCELLED", "Este evento não está mais aceitando confirmações.", 409);
@@ -76,36 +94,57 @@ export async function PATCH(
       return internalError("/api/rsvp/[public_token]/response/[guestToken]", err);
     }
 
-    if ((confirmedCount ?? 0) + 1 > effectiveMaxPeople) {
+    // Acompanhantes que continuaram confirmados já estão na contagem.
+    const { count: alreadyYes } = await supabase
+      .from("guests")
+      .select("id", { count: "exact", head: true })
+      .in("id", partyIds)
+      .eq("response", "yes");
+    const joining = partyIds.length - (alreadyYes ?? 0);
+
+    if ((confirmedCount ?? 0) + joining > effectiveMaxPeople) {
       return apiError(
         "LIMIT_REACHED",
-        "Lotação máxima do evento atingida.",
+        "Lotação máxima do evento atingida. Não há vagas suficientes para o seu grupo.",
         409,
       );
     }
   }
 
-  const { data: updated, error: updateError } = await supabase
+  // Um único update para o grupo: se a última vaga acabar no meio (RS409 do
+  // trigger guests_enforce_capacity), ninguém muda.
+  const { error: partyError } = await supabase
     .from("guests")
-    .update({
-      response: parsed.data.response,
-      ...(parsed.data.name ? { name: parsed.data.name } : {}),
-      ...(parsed.data.contact !== undefined ? { contact: parsed.data.contact } : {}),
-    })
-    .eq("id", guest.id)
-    .select()
-    .single();
+    .update({ response: parsed.data.response })
+    .in("id", partyIds);
 
-  if (updateError) {
+  if (partyError) {
     // RS409 do trigger guests_enforce_capacity (corrida na última vaga) vira
     // LIMIT_REACHED.
+    return dbWriteError("/api/rsvp/[public_token]/response/[guestToken]", partyError);
+  }
+
+  const details = {
+    ...(parsed.data.name ? { name: parsed.data.name } : {}),
+    ...(parsed.data.contact !== undefined ? { contact: parsed.data.contact } : {}),
+  };
+  const { data: updated, error: updateError } =
+    Object.keys(details).length > 0
+      ? await supabase.from("guests").update(details).eq("id", guest.id).select().single()
+      : await supabase.from("guests").select("*").eq("id", guest.id).single();
+
+  if (updateError) {
     return dbWriteError("/api/rsvp/[public_token]/response/[guestToken]", updateError);
   }
 
   if (event.anti_penetra && updated.response === "yes") {
-    await ensureCredential(supabase, event.id, updated.id).catch((err) => {
-      console.error("Falha ao emitir credencial:", err instanceof Error ? err.message : err);
-    });
+    await Promise.all(
+      partyIds.map((guestId) =>
+        ensureCredential(supabase, event.id, guestId).catch((err) => {
+          console.error("Falha ao emitir credencial:", err instanceof Error ? err.message : err);
+        }),
+      ),
+    );
   }
 
   return apiOk({ guest: updated });

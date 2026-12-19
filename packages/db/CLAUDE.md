@@ -18,6 +18,11 @@ o client com service-role key. Leia também o `CLAUDE.md` da raiz.
   um framework específico.
 - `service.ts` — client com `SUPABASE_SECRET_KEY`. **Bypassa RLS
   inteiramente.**
+- `no-store-fetch.ts` — `fetch` com `cache: "no-store"`, usado por
+  `server.ts` e `service.ts`. Sem ele, o Next.js 14 guarda as leituras do
+  banco no Data Cache em páginas que não chamam `cookies()` (as públicas):
+  o convidado via dados velhos e a credencial criava um QR por visita. Não
+  remova, e use-o em qualquer client novo de servidor.
 - `tokens.ts` — geração de tokens públicos (`nanoid`, 21 chars, alfabeto
   URL-safe). Usado para `public_token` e `guest_token`.
 - `types.generated.ts` — espelha `supabase gen types typescript`. Editado à

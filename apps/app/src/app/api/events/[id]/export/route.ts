@@ -4,6 +4,7 @@ import { fetchGuestRows } from "@/lib/guest-rows";
 import { toCsv, slugify } from "@/lib/csv";
 import { ageGroupLabel } from "@/lib/ages";
 import { GUEST_RESPONSE_LABEL, CREDENTIAL_STATUS_LABEL } from "@/components/ui/StatusBadge";
+import { formatInEventTimeZone } from "@/lib/dates";
 
 const COLUMNS = [
   "nome",
@@ -21,9 +22,7 @@ const COLUMNS = [
 
 function formatDateTime(iso: string | null) {
   if (!iso) return "";
-  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(
-    new Date(iso),
-  );
+  return formatInEventTimeZone(iso, { dateStyle: "short", timeStyle: "short" });
 }
 
 export async function GET(

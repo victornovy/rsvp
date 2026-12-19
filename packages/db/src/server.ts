@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { getSupabasePublishableKey, getSupabaseUrl } from "./env";
 import type { Database } from "./types.generated";
+import { noStoreFetch } from "./no-store-fetch";
 
 export interface CookieToSet {
   name: string;
@@ -26,6 +27,7 @@ export function createSupabaseServerClient(cookieAdapter: CookieAdapter) {
         getAll: () => cookieAdapter.getAll(),
         setAll: (cookies: CookieToSet[]) => cookieAdapter.setAll(cookies),
       },
+      global: { fetch: noStoreFetch },
     },
   );
 }
