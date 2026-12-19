@@ -4,10 +4,11 @@ import { useState } from "react";
 import { CheckoutReviewSheet } from "@/components/upsell/CheckoutReviewSheet";
 import { useToast } from "@/components/ui/Toast";
 import { startCheckout } from "@/lib/checkout-client";
-import { FLAT_ADDON_PRICES, formatBRL, type FlatAddonId } from "@/lib/pricing";
+import { FLAT_ADDON_PRICES, formatBRL, type FlatAddonId, type PurchasableAddonId } from "@/lib/pricing";
 import type { FunnelPlacement } from "@/lib/funnel";
 
-export const ADDON_INCLUDES: Record<FlatAddonId, string> = {
+export const ADDON_INCLUDES: Record<PurchasableAddonId, string> = {
+  scale: "Mais vagas, página sem anúncios e convite por WhatsApp",
   remove_ads: "Página do convidado e seu painel sem anúncios até o evento",
   whatsapp: "Envio pelo WhatsApp para todos os convidados",
 };

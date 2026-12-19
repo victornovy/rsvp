@@ -16,7 +16,7 @@ SaaS de confirmação de presença para eventos. Fases entregues:
   múltiplos links de validador simultâneos (um por portão, por exemplo) e
   toasts de feedback nas ações (ver
   [Painel do organizador](#painel-do-organizador-fase-3) abaixo).
-- **Fase 4 — monetização:** plano free (até 25 pessoas, anti-penetra
+- **Fase 4 — monetização:** plano free (até 30 pessoas, anti-penetra
   incluso, com anúncios) e add-ons pagos por evento via Mercado Pago
   (mais convidados, remover anúncios, convite por WhatsApp) — ver
   [Monetização](#monetização-fase-4) abaixo.
@@ -410,14 +410,20 @@ revogar/reemitir credencial, exportar CSV.
 ## Monetização (Fase 4)
 
 **Princípio que não é negociável: o anti-penetra é grátis.** O plano free
-cobre até 25 pessoas por evento, QR + validação na porta inclusos, e exibe
+cobre até 30 pessoas por evento, QR + validação na porta inclusos, e exibe
 anúncios na página pública. O que é pago são **add-ons por evento** — não
 existe assinatura nem plano "premium" que desbloqueie o anti-penetra.
 
 **1. Catálogo.** `packages/pricing` define os add-ons à venda
 (`PURCHASABLE_ADDONS`): `scale` (mais convidados, em pacotes de
-50/100/200/500 pessoas), `remove_ads` e `whatsapp` (R$ 4,99 cada). Preços em
-centavos. `custom_domain` saiu de venda (não há roteamento de domínio) —
+60/150/300/1.000 pessoas), `remove_ads` e `whatsapp` (R$ 4,99 cada). Preços em
+centavos. Todo `scale` ativo já inclui `remove_ads` e `whatsapp`
+(`INCLUDED_WITH_SCALE`; checar direito a um recurso sempre com
+`addonsGranting`/`hasActiveAddon`, nunca só pelo add-on avulso). Upgrade de
+pacote cobra só a diferença do que o evento já pagou pelos `scale` ativos
+(`scaleUpgradeCents`, mínimo `MIN_UPGRADE_CENTS`). Pacotes antigos
+(50/100/200/500) continuam valendo: o banco lê o `people_limit` gravado.
+Revisão de preços frente aos concorrentes em 12/2026. `custom_domain` saiu de venda (não há roteamento de domínio) —
 continua no tipo `AddonId` e no banco só para ler compras antigas.
 
 **2. Checkout —** `POST /api/checkout/:eventId`. Autenticado, dono do
@@ -739,7 +745,7 @@ a lista de confirmação.
   em CSV, aviso ao reduzir a lotação abaixo do já confirmado, múltiplos
   links de validador simultâneos com rótulo, e toasts de sucesso/erro nas
   ações.
-- Monetização: plano free (25 pessoas, anti-penetra grátis, com anúncios) e
+- Monetização: plano free (30 pessoas, anti-penetra grátis, com anúncios) e
   add-ons pagos via Mercado Pago (mais convidados, remover anúncios,
   convite por WhatsApp), checkout + webhook idempotente,
   enforcement do teto, AdSense condicional, e seção de plano/upgrade no

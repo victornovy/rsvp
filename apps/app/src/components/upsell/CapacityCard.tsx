@@ -12,7 +12,7 @@ interface CapacityCardProps {
   confirmed: number;
   /** Lotação efetiva: menor entre max_people e o teto contratado. */
   effectiveMax: number;
-  /** Teto contratado (25 grátis ou o pacote). */
+  /** Teto contratado (o limite grátis ou o pacote). */
   peopleCap: number;
   active: boolean;
 }

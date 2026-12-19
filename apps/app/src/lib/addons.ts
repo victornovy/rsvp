@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@rsvp/db";
-import { FREE_PEOPLE_LIMIT, type AddonId } from "@/lib/pricing";
+import { FREE_PEOPLE_LIMIT, addonsGranting, type AddonId } from "@/lib/pricing";
 
 /**
  * Teto contratado do evento: o limite do plano grátis, ou o maior
@@ -42,6 +42,11 @@ export async function getEffectiveMaxPeople(
   return Math.min(baseMaxPeople, await getPeopleCap(supabase, eventId));
 }
 
+/**
+ * O evento tem direito ao recurso do add-on: ele mesmo ativo ou, para
+ * `remove_ads`/`whatsapp`, um pacote `scale` ativo, que os inclui
+ * (`addonsGranting` em @rsvp/pricing).
+ */
 export async function hasActiveAddon(
   supabase: SupabaseClient<Database>,
   eventId: string,
@@ -51,8 +56,34 @@ export async function hasActiveAddon(
     .from("event_addons")
     .select("id", { count: "exact", head: true })
     .eq("event_id", eventId)
-    .eq("addon", addon)
+    .in("addon", addonsGranting(addon))
     .eq("status", "active");
 
   return (count ?? 0) > 0;
+}
+
+/**
+ * Quanto o evento já pagou pelos pacotes `scale` ativos — o crédito de um
+ * upgrade, que cobra só a diferença (`scaleUpgradeCents`). Lê o valor do
+ * pagamento aprovado que ativou cada pacote; sem pacote, 0.
+ *
+ * Roda com o client autenticado: o RLS de `event_addons` e `payments` só
+ * mostra o que é do dono do evento.
+ */
+export async function getPaidScaleCents(
+  supabase: SupabaseClient<Database>,
+  eventId: string,
+): Promise<number> {
+  const { data, error } = await supabase
+    .from("event_addons")
+    .select("payments!event_addons_payment_id_fkey(amount_cents, status)")
+    .eq("event_id", eventId)
+    .eq("addon", "scale")
+    .eq("status", "active");
+
+  if (error) throw error;
+  return (data ?? []).reduce((sum, row) => {
+    const payment = row.payments;
+    return payment && payment.status === "approved" ? sum + payment.amount_cents : sum;
+  }, 0);
 }

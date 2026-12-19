@@ -94,7 +94,8 @@ export default function AboutPage() {
           O que é pago são extras de conveniência, comprados por evento e sem assinatura: mais
           vagas para eventos maiores, página sem anúncios (
           {formatBRL(FLAT_ADDON_PRICES.remove_ads.amountCents)}) e convite pelo WhatsApp (
-          {formatBRL(FLAT_ADDON_PRICES.whatsapp.amountCents)}). Os valores estão todos na
+          {formatBRL(FLAT_ADDON_PRICES.whatsapp.amountCents)}), os dois já inclusos em qualquer
+          pacote de vagas. Os valores estão todos na
           página de{" "}
           <Link href="/precos" className="text-guava underline underline-offset-2">
             preços

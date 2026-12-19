@@ -44,7 +44,7 @@ export async function PATCH(
       return apiError("NOT_FOUND", "Evento não encontrado.", 404);
     }
 
-    // Só aumento é barrado pelo teto contratado (25 grátis ou o add-on
+    // Só aumento é barrado pelo teto contratado (limite grátis ou o add-on
     // `scale`); manter ou reduzir é sempre permitido. Mesma regra do trigger
     // events_enforce_plan_limits no banco.
     if (parsed.data.max_people > current.max_people) {
