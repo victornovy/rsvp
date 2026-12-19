@@ -179,7 +179,9 @@ depois de qualquer bump.
     (`RS422`, trava o titular), bloqueia confirmação em convite cancelado
     (`RS410`) e preenche `responded_by`; `guests_after_change` revoga o QR
     ativo de quem deixa de estar confirmado; `credentials_enforce_confirmed`
-    recusa criar/reativar QR para quem não está confirmado (`RS412`). A
+    recusa criar/reativar QR para quem não está confirmado (`RS412`). Credencial `used` é definitiva
+    (`credentials_used_final`, `RS423`): nem revogar nem reemitir, senão a
+    pessoa ganha QR novo e entra de novo. A
     resposta de convite (titular + acompanhantes) é uma transação só, via
     RPC `respond_invite` (invoker: RLS vale para o organizador). Entrada
     manual na portaria só via `checkin_manual`/`checkin_search` (service

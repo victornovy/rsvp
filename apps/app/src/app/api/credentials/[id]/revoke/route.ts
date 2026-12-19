@@ -1,5 +1,5 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { apiError, apiOk, internalError } from "@/lib/api-response";
+import { apiError, apiOk, dbWriteError } from "@/lib/api-response";
 
 export async function POST(
   _request: Request,
@@ -27,7 +27,8 @@ export async function POST(
     if (error.code === "PGRST116") {
       return apiError("NOT_FOUND", "Credencial não encontrada.", 404);
     }
-    return internalError("/api/credentials/[id]/revoke", error);
+    // RS423: credencial já usada na portaria não pode ser revogada.
+    return dbWriteError("/api/credentials/[id]/revoke", error);
   }
 
   return apiOk({ credential: data });

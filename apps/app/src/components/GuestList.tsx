@@ -297,16 +297,19 @@ export function GuestList({
                         }
                         tone={credentialTone(guest.credential.status)}
                       />
-                      <div className="flex gap-1">
-                        {guest.credential.status !== "revoked" && (
-                          <button
-                            type="button"
-                            onClick={() => revokeCredential(guest.credential!.id)}
-                            disabled={pendingActionId === guest.credential.id}
-                            className="rounded-full px-1.5 py-0.5 text-[10px] font-semibold text-ink-faint underline decoration-dotted hover:text-clay disabled:opacity-40"
-                          >
-                            revogar
-                          </button>
+                      {/* Credencial usada é definitiva: revogar ou reemitir
+                          liberaria uma segunda entrada (o banco recusa, RS423). */}
+                      {guest.credential.status !== "used" && (
+                        <div className="flex gap-1">
+                          {guest.credential.status === "active" && (
+                            <button
+                              type="button"
+                              onClick={() => revokeCredential(guest.credential!.id)}
+                              disabled={pendingActionId === guest.credential.id}
+                              className="rounded-full px-1.5 py-0.5 text-[10px] font-semibold text-ink-faint underline decoration-dotted hover:text-clay disabled:opacity-40"
+                            >
+                              revogar
+                            </button>
                         )}
                         <button
                           type="button"
@@ -317,6 +320,7 @@ export function GuestList({
                           reemitir
                         </button>
                       </div>
+                      )}
                     </div>
                     {guest.credential.status === "used" && guest.credential.checked_in_at && (
                       <p className="text-[10px] text-ink-faint">
