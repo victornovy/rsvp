@@ -1,5 +1,5 @@
 -- Uma credencial válida (ativa ou usada) por pessoa
--- (migração 20261219000000_credentials_one_valid.sql).
+-- (migração 20261219031117_credentials_one_valid.sql).
 
 begin;
 create extension if not exists pgtap with schema extensions;

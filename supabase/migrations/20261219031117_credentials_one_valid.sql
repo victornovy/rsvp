@@ -5,6 +5,9 @@
 -- não havia QR e criar outro a cada visita) deixavam a mesma pessoa com
 -- vários QRs ativos, e cada um liberava uma entrada na portaria.
 --
+-- Aplicada em produção antes do merge (pelo conector do Supabase, que
+-- gravou esta versão no histórico). Idempotente por garantia.
+--
 -- Antes do índice, revoga as duplicatas que já existirem: fica a usada (se
 -- houver) ou a mais recente.
 
@@ -24,6 +27,6 @@ update public.credentials c
    and r.rn > 1
    and c.status = 'active';
 
-create unique index credentials_one_valid_per_guest
+create unique index if not exists credentials_one_valid_per_guest
   on public.credentials (guest_id)
   where status <> 'revoked';
