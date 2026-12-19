@@ -43,8 +43,8 @@ select throws_ok(
 
 select lives_ok(
   $$ insert into public.events (owner_id, title, event_date, public_token, max_people)
-     values (auth.uid(), 'Festa', now(), 't-1', 25) $$,
-  'dono cria evento com 25 pessoas');
+     values (auth.uid(), 'Festa', now(), 't-1', 30) $$,
+  'dono cria evento com 30 pessoas');
 
 -- `id` não está no grant de insert (o app nunca o envia); fixamos um id
 -- conhecido como superusuário para os testes seguintes.
@@ -77,8 +77,8 @@ select lives_ok(
 
 select throws_ok(
   $$ insert into public.events (owner_id, title, event_date, public_token, max_people)
-     values (auth.uid(), 'x', now(), 't-26', 26) $$,
-  'RS402', 'max_people above plan limit', 'evento novo não passa de 25');
+     values (auth.uid(), 'x', now(), 't-31', 31) $$,
+  'RS402', 'max_people above plan limit', 'evento novo não passa de 30');
 
 select throws_ok(
   $$ update public.events set max_people = 300 where id = '10000000-0000-0000-0000-000000000001' $$,
@@ -178,8 +178,8 @@ reset role;
 update public.event_addons set status = 'cancelled'
  where event_id = '10000000-0000-0000-0000-000000000001';
 
-select is(public.event_people_cap('10000000-0000-0000-0000-000000000001'), 25,
-  'sem add-on ativo o teto volta para 25');
+select is(public.event_people_cap('10000000-0000-0000-0000-000000000001'), 30,
+  'sem add-on ativo o teto volta para 30');
 
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
 
@@ -192,28 +192,28 @@ select throws_ok(
   $$ update public.events set max_people = 51 where id = '10000000-0000-0000-0000-000000000001' $$,
   'RS402', 'max_people above plan limit', 'mas não sobe mais');
 
--- Lotação efetiva = menor entre max_people (50) e teto (25). Já há 3
--- confirmados: cabem mais 22, inclusive vindo da service_role.
+-- Lotação efetiva = menor entre max_people (50) e teto (30). Já há 3
+-- confirmados: cabem mais 27, inclusive vindo da service_role.
 reset role;
 set local role service_role;
 
 select throws_ok(
   $$ insert into public.guests (event_id, name, response, guest_token)
      select '10000000-0000-0000-0000-000000000001', 's' || i, 'yes', 's-' || i
-       from generate_series(1, 23) i $$,
+       from generate_series(1, 28) i $$,
   'RS409', 'event capacity reached', 'service_role também respeita a lotação efetiva');
 
 select lives_ok(
   $$ insert into public.guests (event_id, name, response, guest_token)
      select '10000000-0000-0000-0000-000000000001', 's' || i, 'yes', 's-' || i
-       from generate_series(1, 22) i $$,
+       from generate_series(1, 27) i $$,
   'service_role preenche até a lotação efetiva');
 
 reset role;
 select is(
   (select count(*)::int from public.guests
     where event_id = '10000000-0000-0000-0000-000000000001' and response = 'yes'),
-  25, 'evento termina com exatamente 25 confirmados');
+  30, 'evento termina com exatamente 30 confirmados');
 
 -- 6) funções security definer fora da API -----------------------------------
 

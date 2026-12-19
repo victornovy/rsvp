@@ -1,6 +1,7 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { apiError, apiOk, internalError } from "@/lib/api-response";
-import { getPeopleCap } from "@/lib/addons";
+import { getPaidScaleCents, getPeopleCap } from "@/lib/addons";
+import { addonsGranting, type AddonId } from "@/lib/pricing";
 
 export async function GET(
   _request: Request,
@@ -55,9 +56,15 @@ export async function GET(
   }
 
   const activeAddons = (addons ?? []).filter((a) => a.status === "active");
+  const grants = (feature: AddonId) =>
+    activeAddons.some((a) => (addonsGranting(feature) as string[]).includes(a.addon));
   let peopleCap: number;
+  let paidScaleCents: number;
   try {
-    peopleCap = await getPeopleCap(supabase, event.id);
+    [peopleCap, paidScaleCents] = await Promise.all([
+      getPeopleCap(supabase, event.id),
+      getPaidScaleCents(supabase, event.id),
+    ]);
   } catch (err) {
     return internalError("/api/events/[id]/billing", err);
   }
@@ -68,8 +75,11 @@ export async function GET(
     // Teto contratado: até onde o organizador pode subir o max_people.
     peopleCap,
     isPaid: event.is_paid,
-    adsRemoved: activeAddons.some((a) => a.addon === "remove_ads"),
-    whatsappActive: activeAddons.some((a) => a.addon === "whatsapp"),
+    // Pacote `scale` inclui sem anúncios e WhatsApp.
+    adsRemoved: grants("remove_ads"),
+    whatsappActive: grants("whatsapp"),
+    // Crédito de upgrade: o próximo pacote cobra só a diferença.
+    paidScaleCents,
     addons: addons ?? [],
     payments: payments ?? [],
   });

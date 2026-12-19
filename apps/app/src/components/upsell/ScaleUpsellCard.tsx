@@ -1,6 +1,6 @@
 "use client";
 
-import { SCALE_TIERS, formatBRL, type ScaleTier } from "@/lib/pricing";
+import { SCALE_TIERS, formatBRL, scaleUpgradeCents, type ScaleTier } from "@/lib/pricing";
 import { cn } from "@/lib/cn";
 
 /** Pacotes que aumentam o teto atual. */
@@ -15,8 +15,10 @@ export function recommendedTier(cap: number, desired: number): ScaleTier | null 
 }
 
 interface ScaleUpsellCardProps {
-  /** Teto contratado hoje (25 grátis ou o pacote atual). */
+  /** Teto contratado hoje (o limite grátis ou o pacote atual). */
   cap: number;
+  /** Já pago pelos pacotes ativos: o upgrade cobra só a diferença. */
+  paidScaleCents?: number;
   /** Quantas pessoas a pessoa pediu. */
   desired: number;
   selected: number | null;
@@ -32,7 +34,15 @@ const contactUrl = `${process.env.NEXT_PUBLIC_MARKETING_URL ?? ""}/contato`;
  * do que o plano permite. Nunca bloqueia: sempre há a saída de manter o
  * limite atual sem pagar.
  */
-export function ScaleUpsellCard({ cap, desired, selected, onSelect, onDismiss, isFree }: ScaleUpsellCardProps) {
+export function ScaleUpsellCard({
+  cap,
+  paidScaleCents = 0,
+  desired,
+  selected,
+  onSelect,
+  onDismiss,
+  isFree,
+}: ScaleUpsellCardProps) {
   const tiers = upgradeTiers(cap);
   const recommended = recommendedTier(cap, desired);
   const biggest = SCALE_TIERS[SCALE_TIERS.length - 1]!;
@@ -70,7 +80,9 @@ export function ScaleUpsellCard({ cap, desired, selected, onSelect, onDismiss, i
       <p className="text-sm font-semibold text-ink">{heading}</p>
       <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">
         {isFree ? `O plano grátis vai até ${cap}. ` : `O pacote atual vai até ${cap}. `}
-        Libere mais vagas só para este evento, com pagamento único — sem assinatura.
+        Libere mais vagas só para este evento, com pagamento único — sem assinatura. Todo pacote já
+        inclui página sem anúncios e convite por WhatsApp
+        {paidScaleCents > 0 ? ", e você paga só a diferença do pacote atual." : "."}
       </p>
 
       <div className="mt-4 grid grid-cols-2 gap-x-2 gap-y-3" role="radiogroup" aria-label="Pacotes de vagas">
@@ -98,7 +110,9 @@ export function ScaleUpsellCard({ cap, desired, selected, onSelect, onDismiss, i
                 </span>
               )}
               <span className="block font-mono text-sm font-semibold text-ink">até {tier.peopleLimit}</span>
-              <span className="block text-xs text-ink-muted">{formatBRL(tier.amountCents)}</span>
+              <span className="block text-xs text-ink-muted">
+                {formatBRL(scaleUpgradeCents(tier.amountCents, paidScaleCents))}
+              </span>
               {tooSmall && <span className="sr-only"> — menor que {desired} pessoas</span>}
             </button>
           );

@@ -52,12 +52,12 @@ const FAQ = [
   {
     question: "Tem anúncios?",
     answer:
-      `No plano grátis, a página de confirmação mostra anúncios. Por ${formatBRL(FLAT_ADDON_PRICES.remove_ads.amountCents)} o evento fica sem anúncios — para os convidados e no seu painel, até a data do evento.`,
+      `No plano grátis, a página de confirmação mostra anúncios. Por ${formatBRL(FLAT_ADDON_PRICES.remove_ads.amountCents)} o evento fica sem anúncios — para os convidados e no seu painel, até a data do evento. Quem compra um pacote de mais convidados já leva sem anúncios.`,
   },
   {
     question: "Como funciona o pagamento dos extras?",
     answer:
-      "Mais convidados, remoção de anúncios e convite pelo WhatsApp são pagamentos únicos por evento, por Pix ou cartão, processados pelo Mercado Pago — sem assinatura mensal.",
+      "Mais convidados, remoção de anúncios e convite pelo WhatsApp são pagamentos únicos por evento, por Pix ou cartão, processados pelo Mercado Pago — sem assinatura mensal. Os pacotes de mais convidados já incluem página sem anúncios e convite pelo WhatsApp.",
   },
 ];
 

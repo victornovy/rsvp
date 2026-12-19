@@ -73,13 +73,20 @@ export default function PricingPage() {
               </li>
             ))}
           </ul>
-          <p className="mt-4 text-xs text-ink-faint">
-            Escolha ao criar o evento ou depois, pelo painel, quando a lista crescer.
+          <p className="mt-4 text-sm text-ink-muted">
+            ✓ Todo pacote inclui página sem anúncios e convite pelo WhatsApp
+          </p>
+          <p className="mt-2 text-xs text-ink-faint">
+            Escolha ao criar o evento ou depois, pelo painel, quando a lista crescer. Trocou
+            por um pacote maior? Você paga só a diferença.
           </p>
         </div>
       </div>
 
-      <div className="mt-6 grid gap-5 sm:grid-cols-2">
+      <p className="mt-10 text-center text-sm text-ink-muted">
+        Ficou no plano grátis? Os extras também são vendidos avulsos:
+      </p>
+      <div className="mt-4 grid gap-5 sm:grid-cols-2">
         {ADDONS.map((addon) => (
           <div key={addon.key} className="rounded-2xl border border-line bg-card p-5">
             <div className="flex items-baseline justify-between">

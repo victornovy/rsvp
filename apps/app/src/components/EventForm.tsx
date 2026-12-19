@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/Switch";
 import { ImagePlusIcon, XIcon } from "@/components/icons";
 import { useToast } from "@/components/ui/Toast";
-import { FREE_PEOPLE_LIMIT, SCALE_TIERS, formatBRL } from "@/lib/pricing";
+import { FREE_PEOPLE_LIMIT, SCALE_TIERS, formatBRL, scaleUpgradeCents } from "@/lib/pricing";
+import { ADDON_INCLUDES } from "@/components/upsell/AddonReviewSheet";
 import { ScaleUpsellCard, recommendedTier } from "@/components/upsell/ScaleUpsellCard";
 import { CheckoutReviewSheet } from "@/components/upsell/CheckoutReviewSheet";
 import { startCheckout } from "@/lib/checkout-client";
@@ -29,11 +30,13 @@ interface EventFormProps {
   mode: "create" | "edit";
   event?: Event;
   /**
-   * Teto contratado do evento (25 grátis ou o add-on `scale`). O servidor e
+   * Teto contratado do evento (o grátis ou o add-on `scale`). O servidor e
    * o banco aplicam o mesmo limite; aqui é só para a UI não oferecer um
    * valor que vai ser recusado.
    */
   peopleCap: number;
+  /** Já pago pelos pacotes ativos do evento: o upgrade cobra só a diferença. */
+  paidScaleCents?: number;
   prefill?: EventPrefill;
 }
 
@@ -80,7 +83,7 @@ function FormSection({
   );
 }
 
-export function EventForm({ mode, event, peopleCap, prefill }: EventFormProps) {
+export function EventForm({ mode, event, peopleCap, paidScaleCents = 0, prefill }: EventFormProps) {
   const router = useRouter();
   const toast = useToast();
   const [title, setTitle] = useState(event?.title ?? prefill?.title ?? "");
@@ -421,6 +424,7 @@ export function EventForm({ mode, event, peopleCap, prefill }: EventFormProps) {
             <div className="mt-3">
               <ScaleUpsellCard
                 cap={peopleCap}
+                paidScaleCents={paidScaleCents}
                 desired={maxPeople}
                 selected={selectedTier?.peopleLimit ?? null}
                 onSelect={setPickedTier}
@@ -566,7 +570,7 @@ export function EventForm({ mode, event, peopleCap, prefill }: EventFormProps) {
             {submitting
               ? "Salvando…"
               : overCap && selectedTier
-                ? `${mode === "create" ? "Criar evento" : "Salvar"} e liberar ${selectedTier.peopleLimit} vagas · ${formatBRL(selectedTier.amountCents)}`
+                ? `${mode === "create" ? "Criar evento" : "Salvar"} e liberar ${selectedTier.peopleLimit} vagas · ${formatBRL(scaleUpgradeCents(selectedTier.amountCents, paidScaleCents))}`
                 : mode === "create"
                   ? "Criar evento"
                   : "Salvar alterações"}
@@ -594,11 +598,12 @@ export function EventForm({ mode, event, peopleCap, prefill }: EventFormProps) {
           rows={[
             { label: "Evento", value: title || "Novo evento" },
             { label: "Vagas", value: <span className="font-mono">{maxPeopleCeiling} → {selectedTier.peopleLimit}</span> },
+            { label: "Inclui", value: <span className="font-normal">{ADDON_INCLUDES.scale}</span> },
             {
               label: "Valor",
               value: (
                 <>
-                  {formatBRL(selectedTier.amountCents)}{" "}
+                  {formatBRL(scaleUpgradeCents(selectedTier.amountCents, paidScaleCents))}{" "}
                   <span className="font-normal text-ink-muted">· pagamento único</span>
                 </>
               ),

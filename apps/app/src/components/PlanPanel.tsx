@@ -10,6 +10,7 @@ import {
   ADDON_LABELS,
   formatBRL,
   resolveAddonPrice,
+  scaleUpgradeCents,
   type AddonId,
   type PurchasableAddonId,
 } from "@/lib/pricing";
@@ -28,6 +29,8 @@ interface Billing {
   isPaid: boolean;
   adsRemoved: boolean;
   whatsappActive: boolean;
+  /** Já pago pelos pacotes ativos: o upgrade cobra só a diferença. */
+  paidScaleCents: number;
   addons: EventAddon[];
   payments: Payment[];
 }
@@ -109,7 +112,9 @@ export function PlanPanel({ eventId, eventTitle }: { eventId: string; eventTitle
     // Com sucesso, o navegador já está indo para o Mercado Pago.
   }
 
-  const reviewPrice = review ? resolveAddonPrice(review.addon, review.peopleLimit) : null;
+  const reviewPrice = review
+    ? resolveAddonPrice(review.addon, review.peopleLimit, billing?.paidScaleCents ?? 0)
+    : null;
 
   if (loading || !billing) {
     return (
@@ -165,6 +170,11 @@ export function PlanPanel({ eventId, eventTitle }: { eventId: string; eventTitle
               {showTiers ? "Esconder opções" : "Liberar mais convidados →"}
             </button>
             {showTiers && (
+              <>
+              <p className="mt-2 text-xs text-ink-muted">
+                Todo pacote inclui página sem anúncios e convite por WhatsApp.
+                {billing.paidScaleCents > 0 && " Você paga só a diferença do pacote atual."}
+              </p>
               <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {SCALE_TIERS.map((tier) => (
                   <button
@@ -177,10 +187,13 @@ export function PlanPanel({ eventId, eventTitle }: { eventId: string; eventTitle
                     <p className="font-mono text-sm font-semibold text-ink">
                       {tier.peopleLimit} pessoas
                     </p>
-                    <p className="text-xs text-ink-muted">{formatBRL(tier.amountCents)}</p>
+                    <p className="text-xs text-ink-muted">
+                      {formatBRL(scaleUpgradeCents(tier.amountCents, billing.paidScaleCents))}
+                    </p>
                   </button>
                 ))}
               </div>
+              </>
             )}
           </div>
 
@@ -257,6 +270,10 @@ export function PlanPanel({ eventId, eventTitle }: { eventId: string; eventTitle
                         {billing.peopleCap} → {reviewPrice.peopleLimit}
                       </span>
                     ),
+                  },
+                  {
+                    label: "Inclui",
+                    value: <span className="font-normal">{ADDON_INCLUDES.scale}</span>,
                   },
                 ]
               : [

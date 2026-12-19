@@ -12,7 +12,7 @@ entregue — ver `README.md` para o detalhe de cada fase e o setup:
    portaria `/v/:linkToken`, check-in atômico (`checkin_credential`).
 3. **Painel do organizador** — busca/filtros, export CSV, múltiplos links de
    validador com rótulo, toasts.
-4. **Monetização** — plano free (25 pessoas, anti-penetra grátis, com
+4. **Monetização** — plano free (30 pessoas, anti-penetra grátis, com
    anúncios) + add-ons por evento via Mercado Pago (`scale`, `remove_ads`,
    `whatsapp`), ativados só pelo webhook. Funil de venda em
    `funnel_events` (README, Monetização item 7).
@@ -161,7 +161,7 @@ depois de qualquer bump.
     grant de `INSERT`: gravados na criação, a partir do estado decodificado
     e saneado por `@rsvp/calc` no servidor — nunca de texto livre do client. O trigger `events_enforce_plan_limits` impede
     `anon`/`authenticated` de subir `max_people` acima do teto contratado
-    (`FREE_PEOPLE_LIMIT` = 25 em `packages/pricing`, ou o maior
+    (`FREE_PEOPLE_LIMIT` = 30 em `packages/pricing`, ou o maior
     `people_limit` de um `scale` ativo). O trigger `guests_enforce_capacity`
     trava a linha do evento (`for update`) e recusa qualquer confirmação
     além da lotação efetiva (menor entre `max_people` e o teto), inclusive
@@ -170,7 +170,8 @@ depois de qualquer bump.
     mensagem clara; erros do banco (`RS402`/`RS409`/`42501`) são traduzidos
     por `dbWriteError()` em `apps/app/src/lib/api-response.ts`. Nunca leia
     `events.max_people` sozinho como limite — use `getEffectiveMaxPeople`.
-    O 25 está duplicado no SQL; `supabase/tests/db-integration.sh` falha no
+    O 30 está duplicado no SQL (última definição em
+    `20261219040000_free_limit_30.sql`); `supabase/tests/db-integration.sh` falha no
     CI se os dois divergirem. Mudou essas regras? Atualize os testes.
     **Convites por lista** (migração `20261209000000_invite_list.sql`, spec
     em [`docs/convites-por-lista.md`](docs/convites-por-lista.md)): o trigger
@@ -216,7 +217,8 @@ depois de qualquer bump.
     calculadoras do marketing (até 3 por página, nunca entre o resultado e
     o convite para criar a lista) — nunca em formulários, login, pagamento, credencial,
     portaria ou nas páginas de conversão do marketing. No painel, somem se
-    o organizador tem evento vigente com `remove_ads` (`organizerIsAdFree`,
+    o organizador tem evento vigente com `remove_ads` (ou com um `scale`, que
+    inclui `remove_ads` e `whatsapp` — use `addonsGranting`) (`organizerIsAdFree`,
     client autenticado/RLS — nunca service role).
 16. **Ofertas de add-on não podem virar incômodo.** Nunca abrem sozinhas
     (só depois de uma ação do organizador ou como conteúdo da própria

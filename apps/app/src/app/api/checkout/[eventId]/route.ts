@@ -4,7 +4,7 @@ import { apiError, apiOk, internalError } from "@/lib/api-response";
 import { checkoutCreateSchema } from "@/lib/validation";
 import { resolveAddonPrice } from "@/lib/pricing";
 import { createCheckoutPreference } from "@/lib/mercadopago";
-import { getPeopleCap, hasActiveAddon } from "@/lib/addons";
+import { getPaidScaleCents, getPeopleCap, hasActiveAddon } from "@/lib/addons";
 
 /** Checkouts abertos (sem pagamento ainda) por evento numa janela de 10 min. */
 const MAX_OPEN_CHECKOUTS = 5;
@@ -42,8 +42,8 @@ export async function POST(
   }
 
   // Preço e pacote saem sempre do catálogo; o client só diz qual quer.
-  const price = resolveAddonPrice(parsed.data.addon, parsed.data.people_limit);
-  if (!price) {
+  // Aqui só valida; o valor final (com crédito de upgrade) vem depois.
+  if (!resolveAddonPrice(parsed.data.addon, parsed.data.people_limit)) {
     return apiError("VALIDATION_ERROR", "Add-on ou opção inválida.", 400);
   }
 
@@ -61,18 +61,27 @@ export async function POST(
     return apiError("NOT_FOUND", "Evento não encontrado.", 404);
   }
 
-  // Não vende o que o evento já tem.
+  // Não vende o que o evento já tem (um pacote `scale` já inclui sem
+  // anúncios e WhatsApp). Upgrade de pacote cobra só a diferença do que já
+  // foi pago, lido dos pagamentos aprovados via RLS — nunca do client.
+  let paidScaleCents = 0;
   try {
     if (parsed.data.addon === "scale") {
       const cap = await getPeopleCap(supabase, event.id);
-      if ((price.peopleLimit ?? 0) <= cap) {
+      if ((parsed.data.people_limit ?? 0) <= cap) {
         return apiError("VALIDATION_ERROR", `Este evento já permite até ${cap} pessoas.`, 400);
       }
+      paidScaleCents = await getPaidScaleCents(supabase, event.id);
     } else if (await hasActiveAddon(supabase, event.id, parsed.data.addon)) {
-      return apiError("VALIDATION_ERROR", "Este add-on já está ativo neste evento.", 400);
+      return apiError("VALIDATION_ERROR", "Este recurso já está ativo neste evento.", 400);
     }
   } catch (err) {
     return internalError("/api/checkout/[eventId]", err);
+  }
+
+  const price = resolveAddonPrice(parsed.data.addon, parsed.data.people_limit, paidScaleCents);
+  if (!price) {
+    return apiError("VALIDATION_ERROR", "Add-on ou opção inválida.", 400);
   }
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL;

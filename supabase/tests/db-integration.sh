@@ -2,7 +2,7 @@
 # Testes de banco que o pgTAP (supabase/tests/database) não cobre por rodar
 # numa única sessão/transação:
 #
-#   1. FREE_PEOPLE_LIMIT em packages/pricing é o mesmo 25 do SQL
+#   1. FREE_PEOPLE_LIMIT em packages/pricing é o mesmo teto grátis do SQL
 #      (event_people_cap / enforce_event_plan_limits).
 #   2. Duas confirmações simultâneas na última vaga: a segunda espera a
 #      primeira (trava da linha do evento) e é recusada com RS409.
