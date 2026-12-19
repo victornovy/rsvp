@@ -13,6 +13,8 @@
 #      recusado com RS422.
 #   5. Duas portarias lendo o mesmo QR ao mesmo tempo (anti-penetra): só uma
 #      libera a entrada; a outra espera e recebe "já usado".
+#   0. Nenhuma migração repete o número de versão de outra (o banco local
+#      aceita, mas o `db push` de produção falha no meio do deploy).
 #
 # Precisa do banco local no ar (`supabase db start`). Grava fixtures de
 # verdade (commit) e apaga tudo no fim.
@@ -27,6 +29,15 @@ USER_ID="00000000-0000-0000-0000-0000000000c1"
 EVENT_ID="30000000-0000-0000-0000-0000000000c1"
 
 psql_q() { psql "$DB_URL" -X -v ON_ERROR_STOP=1 -qtA "$@"; }
+
+# 0) versões de migração únicas -----------------------------------------------
+
+dup_versions="$(ls "$ROOT/supabase/migrations" | sed -nE 's/^([0-9]+)_.*\.sql$/\1/p' | sort | uniq -d)"
+if [ -n "$dup_versions" ]; then
+  echo "FALHOU: migrações com a mesma versão: $dup_versions (renomeie a mais nova)" >&2
+  exit 1
+fi
+echo "ok 0 - versões de migração únicas"
 
 cleanup() {
   psql_q -c "delete from auth.users where id = '$USER_ID'" >/dev/null 2>&1 || true

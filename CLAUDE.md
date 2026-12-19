@@ -171,7 +171,7 @@ depois de qualquer bump.
     por `dbWriteError()` em `apps/app/src/lib/api-response.ts`. Nunca leia
     `events.max_people` sozinho como limite — use `getEffectiveMaxPeople`.
     O 30 está duplicado no SQL (última definição em
-    `20261219040000_free_limit_30.sql`); `supabase/tests/db-integration.sh` falha no
+    `20261219041500_free_limit_30.sql`); `supabase/tests/db-integration.sh` falha no
     CI se os dois divergirem. Mudou essas regras? Atualize os testes.
     **Convites por lista** (migração `20261209000000_invite_list.sql`, spec
     em [`docs/convites-por-lista.md`](docs/convites-por-lista.md)): o trigger
