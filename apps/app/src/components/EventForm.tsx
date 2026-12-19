@@ -431,6 +431,13 @@ export function EventForm({ mode, event, peopleCap, prefill }: EventFormProps) {
                 isFree={peopleCap <= FREE_PEOPLE_LIMIT}
               />
             </div>
+          ) : maxPeople > peopleCap ? (
+            // Limite gravado acima do teto (ex.: pacote estornado): o painel e
+            // o link usam o menor dos dois, então avisamos em vez de mostrar
+            // um número que não vale.
+            <p id="max-people-hint" className="mt-1.5 text-xs text-amber">
+              {`Seu plano permite até ${peopleCap} pessoas: o evento aceita ${peopleCap} confirmações, não ${maxPeople}. Para aceitar mais, libere mais vagas em “Plano do evento”.`}
+            </p>
           ) : (
             <p id="max-people-hint" className="mt-1.5 text-xs text-ink-muted">
               {peopleCap <= FREE_PEOPLE_LIMIT

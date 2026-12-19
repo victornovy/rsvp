@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { GuestRow } from "@/lib/guest-rows";
 import {
   StatusBadge,
@@ -17,6 +18,7 @@ import { InviteActions } from "@/components/InviteActions";
 import { effectiveCompanionQuota } from "@/lib/companion-quota";
 import { inviteUrl } from "@/lib/invite-links";
 import { formatPhone } from "@/lib/phone";
+import { formatInEventTimeZone } from "@/lib/dates";
 
 const statTiles = [
   { key: "yes" as const, label: "Confirmados", text: "text-mint", bg: "bg-mint-light" },
@@ -28,9 +30,7 @@ const selectClass =
   "rounded-full border border-line bg-card px-3 py-1.5 text-xs font-medium text-ink focus:border-guava";
 
 function formatTime(iso: string) {
-  return new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" }).format(
-    new Date(iso),
-  );
+  return formatInEventTimeZone(iso, { hour: "2-digit", minute: "2-digit" });
 }
 
 export function GuestList({
@@ -88,6 +88,15 @@ export function GuestList({
     [eventId, search, responseFilter, credentialFilter],
   );
 
+  // Depois de mudar a lista, os números do topo da página (lotação, total,
+  // confirmados, idades, lista de compras) vêm do servidor: recarrega os
+  // dois, para não mostrarem valores diferentes.
+  const router = useRouter();
+  const reloadAfterChange = useCallback(async () => {
+    await loadGuests();
+    router.refresh();
+  }, [loadGuests, router]);
+
   useEffect(() => {
     const controller = new AbortController();
     const timeout = setTimeout(() => loadGuests(controller.signal), 250);
@@ -108,7 +117,7 @@ export function GuestList({
     } else {
       toast.error("Não foi possível revogar a credencial.");
     }
-    await loadGuests();
+    await reloadAfterChange();
     setPendingActionId(null);
   }
 
@@ -122,7 +131,7 @@ export function GuestList({
     } else {
       toast.error("Não foi possível reemitir a credencial.");
     }
-    await loadGuests();
+    await reloadAfterChange();
     setPendingActionId(null);
   }
 
@@ -131,7 +140,7 @@ export function GuestList({
   return (
     <div>
       {listMode && eventActive && (
-        <InviteManager eventId={eventId} defaultCompanions={defaultCompanions} onAdded={() => loadGuests()} />
+        <InviteManager eventId={eventId} defaultCompanions={defaultCompanions} onAdded={reloadAfterChange} />
       )}
 
       <div className="mb-4 grid grid-cols-3 gap-3">
@@ -264,7 +273,7 @@ export function GuestList({
                       }) ?? 0
                     }
                     inviteLink={inviteUrl(appUrl, guest.guest_token)}
-                    onChanged={() => loadGuests()}
+                    onChanged={reloadAfterChange}
                   />
                 )}
               </div>

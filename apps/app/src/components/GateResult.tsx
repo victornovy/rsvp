@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
+import { formatInEventTimeZone } from "@/lib/dates";
 
 export type GateOutcome =
   | { kind: "valid"; guestName: string; manual?: boolean }
@@ -74,10 +75,7 @@ export function GateResult({ outcome, onNext }: { outcome: GateOutcome; onNext: 
           {outcome.checkedInAt && (
             <p className="text-sm text-white/70">
               às{" "}
-              {new Date(outcome.checkedInAt).toLocaleTimeString("pt-BR", {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
+              {formatInEventTimeZone(outcome.checkedInAt, { hour: "2-digit", minute: "2-digit" })}
             </p>
           )}
         </>

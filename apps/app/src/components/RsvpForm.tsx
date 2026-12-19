@@ -144,6 +144,8 @@ export function RsvpForm({ publicToken, spotsRemaining, antiPenetra, askAge = fa
       const updated: StoredRsvp = { ...stored, response: json.guest.response };
       window.localStorage.setItem(storageKey(publicToken), JSON.stringify(updated));
       setStored(updated);
+    } catch {
+      setError("Erro de conexão. Tente novamente.");
     } finally {
       setSubmitting(false);
     }

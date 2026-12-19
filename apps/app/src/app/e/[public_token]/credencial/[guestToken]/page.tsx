@@ -7,6 +7,7 @@ import { ensureCredential } from "@/lib/credentials";
 import { StatusBadge, credentialTone, CREDENTIAL_STATUS_LABEL } from "@/components/ui/StatusBadge";
 import { TicketCard } from "@/components/ui/TicketCard";
 import { PrintButton } from "@/components/PrintButton";
+import { formatInEventTimeZone } from "@/lib/dates";
 
 // Contém o QR de entrada de alguém — nunca deve ser indexada.
 export const metadata: Metadata = {
@@ -14,9 +15,7 @@ export const metadata: Metadata = {
 };
 
 function formatDate(iso: string) {
-  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeStyle: "short" }).format(
-    new Date(iso),
-  );
+  return formatInEventTimeZone(iso, { dateStyle: "long", timeStyle: "short" });
 }
 
 /**

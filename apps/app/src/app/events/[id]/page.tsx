@@ -24,6 +24,7 @@ import { CheckoutReturn } from "@/components/upsell/CheckoutReturn";
 import { AgeSummaryCard } from "@/components/AgeSummaryCard";
 import { summarizeAges } from "@/lib/ages";
 import { CalcShoppingCard } from "@/components/CalcShoppingCard";
+import { formatInEventTimeZone } from "@/lib/dates";
 
 const STATUS_LABEL: Record<string, string> = {
   active: "Ativo",
@@ -32,10 +33,10 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 function formatDate(iso: string) {
-  return new Intl.DateTimeFormat("pt-BR", {
+  return formatInEventTimeZone(iso, {
     dateStyle: "full",
     timeStyle: "short",
-  }).format(new Date(iso));
+  });
 }
 
 export default async function EventDetailPage({

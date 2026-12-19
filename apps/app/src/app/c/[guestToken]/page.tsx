@@ -8,6 +8,7 @@ import { CalendarIcon, PinIcon } from "@/components/icons";
 import { AdSlot } from "@/components/AdSlot";
 import { hasActiveAddon } from "@/lib/addons";
 import { effectiveCompanionQuota } from "@/lib/companion-quota";
+import { formatInEventTimeZone } from "@/lib/dates";
 
 // Link pessoal de um convidado — nunca deve ser indexado (defesa em
 // profundidade sobre o noindex global).
@@ -16,9 +17,7 @@ export const metadata: Metadata = {
 };
 
 function formatDate(iso: string) {
-  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeStyle: "short" }).format(
-    new Date(iso),
-  );
+  return formatInEventTimeZone(iso, { dateStyle: "full", timeStyle: "short" });
 }
 
 /**
