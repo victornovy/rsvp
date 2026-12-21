@@ -15,6 +15,12 @@ import { CheckoutReviewSheet } from "@/components/upsell/CheckoutReviewSheet";
 import { startCheckout } from "@/lib/checkout-client";
 import { trackFunnel, trackShownOnce } from "@/lib/funnel";
 import { DEFAULT_CHILD_AGE_LIMIT } from "@/lib/ages";
+import {
+  DEFAULT_EVENT_THEME,
+  EVENT_THEMES,
+  EVENT_THEME_KEYS,
+  type EventThemeKey,
+} from "@/lib/event-themes";
 
 /** Valores iniciais vindos de uma calculadora do site (só na criação). */
 export interface EventPrefill {
@@ -136,6 +142,13 @@ export function EventForm({ mode, event, peopleCap, paidScaleCents = 0, prefill 
   const [childAgeLimit, setChildAgeLimit] = useState(
     event?.child_age_limit ?? DEFAULT_CHILD_AGE_LIMIT,
   );
+  // Tema e restrição alimentar: valor salvo (ou o padrão, se o banco ainda
+  // não tem a coluna). Só vão no payload quando mudam — ver saveEvent.
+  const initialTheme: EventThemeKey =
+    event?.theme && event.theme in EVENT_THEMES ? (event.theme as EventThemeKey) : DEFAULT_EVENT_THEME;
+  const initialAskDietary = event?.ask_dietary ?? false;
+  const [theme, setTheme] = useState<EventThemeKey>(initialTheme);
+  const [askDietary, setAskDietary] = useState(initialAskDietary);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(event?.image_url ?? null);
   const [submitting, setSubmitting] = useState(false);
@@ -200,6 +213,10 @@ export function EventForm({ mode, event, peopleCap, paidScaleCents = 0, prefill 
         allow_manual_checkin: antiPenetra && allowManualCheckin,
         ask_age: askAge,
         child_age_limit: childAgeLimit,
+        // Só quando mudam: assim salvar um evento continua funcionando se a
+        // migração das colunas ainda não chegou ao banco.
+        ...(theme !== initialTheme ? { theme } : {}),
+        ...(askDietary !== initialAskDietary ? { ask_dietary: askDietary } : {}),
         ...(mode === "create" && prefill ? { calc: prefill.calc } : {}),
       };
 
@@ -347,37 +364,77 @@ export function EventForm({ mode, event, peopleCap, paidScaleCents = 0, prefill 
         </div>
       </FormSection>
 
-      <FormSection eyebrow="Passo 2" title="Imagem de capa">
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          onChange={handleImageChange}
-          className="hidden"
-        />
-        {imagePreview ? (
-          <div className="group relative overflow-hidden rounded-2xl">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={imagePreview} alt="Prévia do evento" className="h-44 w-full object-cover" />
+      <FormSection eyebrow="Passo 2" title="Visual do convite">
+        <fieldset>
+          <legend className={fieldLabel}>Cores do convite</legend>
+          <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
+            {EVENT_THEME_KEYS.map((key) => {
+              const option = EVENT_THEMES[key];
+              const selected = theme === key;
+              return (
+                <label
+                  key={key}
+                  className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl border p-2.5 transition ${
+                    selected ? "border-guava ring-2 ring-guava/20" : "border-line hover:border-ink/20"
+                  }`}
+                  style={{ backgroundColor: option.paper }}
+                >
+                  <input
+                    type="radio"
+                    name="theme"
+                    value={key}
+                    checked={selected}
+                    onChange={() => setTheme(key)}
+                    className="sr-only"
+                  />
+                  <span className="flex h-8 w-full overflow-hidden rounded-lg" aria-hidden="true">
+                    <span className="flex-1" style={{ backgroundColor: option.hero }} />
+                    <span className="w-1/3" style={{ backgroundColor: option.accent }} />
+                  </span>
+                  <span className="text-xs font-medium text-ink">{option.label}</span>
+                </label>
+              );
+            })}
+          </div>
+          <p className="mt-1.5 text-xs text-ink-muted">
+            Fundo e destaques da página que os convidados abrem. A capa usa a cor principal quando
+            não há imagem.
+          </p>
+        </fieldset>
+
+        <div>
+          <p className={`${fieldLabel} mb-1.5`}>Imagem de capa</p>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleImageChange}
+            className="hidden"
+          />
+          {imagePreview ? (
+            <div className="group relative overflow-hidden rounded-2xl">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={imagePreview} alt="Prévia do evento" className="h-44 w-full object-cover" />
+              <button
+                type="button"
+                onClick={removeImage}
+                className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-ink/70 text-white backdrop-blur transition hover:bg-ink"
+                aria-label="Remover imagem"
+              >
+                <XIcon width={16} height={16} />
+              </button>
+            </div>
+          ) : (
             <button
               type="button"
-              onClick={removeImage}
-              className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-ink/70 text-white backdrop-blur transition hover:bg-ink"
-              aria-label="Remover imagem"
+              onClick={() => fileInputRef.current?.click()}
+              className="flex h-32 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line text-ink-muted transition hover:border-guava hover:text-guava"
             >
-              <XIcon width={16} height={16} />
+              <ImagePlusIcon width={24} height={24} />
+              <span className="text-sm font-medium">Adicionar imagem</span>
             </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="flex h-32 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line text-ink-muted transition hover:border-guava hover:text-guava"
-          >
-            <ImagePlusIcon width={24} height={24} />
-            <span className="text-sm font-medium">Adicionar imagem</span>
-          </button>
-        )}
+          )}
+        </div>
       </FormSection>
 
       <FormSection eyebrow="Passo 3" title="Capacidade e acesso">
@@ -541,6 +598,13 @@ export function EventForm({ mode, event, peopleCap, paidScaleCents = 0, prefill 
             </p>
           </div>
         )}
+
+        <Switch
+          checked={askDietary}
+          onChange={setAskDietary}
+          label="Perguntar restrições alimentares"
+          description="Quem confirma informa restrições suas e dos acompanhantes (vegetariano, sem glúten, alergias). Você vê a lista no painel e na planilha, pronta para o buffet."
+        />
 
         <Switch
           checked={antiPenetra}

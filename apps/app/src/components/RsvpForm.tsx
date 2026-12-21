@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/Button";
 import { TicketCard, TicketDivider } from "@/components/ui/TicketCard";
 import { PlusIcon, TicketIcon, XIcon } from "@/components/icons";
+import { DietaryField } from "@/components/DietaryField";
 
 interface RsvpFormProps {
   publicToken: string;
@@ -12,6 +13,8 @@ interface RsvpFormProps {
   antiPenetra: boolean;
   /** O organizador pediu a idade (na data do evento) de cada pessoa. */
   askAge?: boolean;
+  /** O organizador pediu as restrições alimentares do grupo. */
+  askDietary?: boolean;
 }
 
 interface Companion {
@@ -45,12 +48,19 @@ const inputClass =
   "mt-1.5 w-full rounded-2xl border border-line bg-card px-4 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-guava";
 const fieldLabel = "block text-xs font-semibold uppercase tracking-wide text-ink-muted";
 
-export function RsvpForm({ publicToken, spotsRemaining, antiPenetra, askAge = false }: RsvpFormProps) {
+export function RsvpForm({
+  publicToken,
+  spotsRemaining,
+  antiPenetra,
+  askAge = false,
+  askDietary = false,
+}: RsvpFormProps) {
   const [stored, setStored] = useState<StoredRsvp | null>(null);
   const [name, setName] = useState("");
   const [contact, setContact] = useState("");
   const [age, setAge] = useState("");
   const [companions, setCompanions] = useState<Companion[]>([]);
+  const [dietary, setDietary] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -92,6 +102,7 @@ export function RsvpForm({ publicToken, spotsRemaining, antiPenetra, askAge = fa
           name,
           contact: contact || null,
           age: askAge ? parseAge(age) : null,
+          ...(askDietary ? { dietary } : {}),
           companions: companions
             .filter((c) => c.name.trim().length > 0)
             .map((c) => ({ name: c.name, age: askAge ? parseAge(c.age) : null })),
@@ -309,6 +320,13 @@ export function RsvpForm({ publicToken, spotsRemaining, antiPenetra, askAge = fa
             </div>
           )}
         </div>
+
+        {askDietary && (
+          <>
+            <TicketDivider className="my-5" />
+            <DietaryField id="rsvp-dietary" value={dietary} onChange={setDietary} withCompanions />
+          </>
+        )}
 
         {error && (
           <p className="mt-5 rounded-xl border border-clay/30 bg-clay-light px-3.5 py-2 text-sm text-clay">

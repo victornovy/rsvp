@@ -238,6 +238,11 @@ export function GuestList({
                 {guest.contact && (
                   <p className="truncate text-xs text-ink-muted">{formatPhone(guest.contact)}</p>
                 )}
+                {guest.dietary_restrictions && (
+                  <p className="text-xs text-ink-muted">
+                    <span className="font-semibold">Restrição alimentar:</span> {guest.dietary_restrictions}
+                  </p>
+                )}
                 {listMode && !guest.main_guest_id && guest.response !== "pending" && !guest.cancelled_at && (
                   <p className="text-[11px] text-ink-faint">
                     {guest.responded_by === "organizer" ? "resposta dada por você" : "respondido pelo convidado"}

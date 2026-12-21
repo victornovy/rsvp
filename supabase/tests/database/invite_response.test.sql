@@ -204,7 +204,7 @@ select throws_ok(
   'RS412', 'guest not confirmed', 'convite cancelado não ganha QR novo');
 
 select ok(
-  not has_function_privilege('anon', 'public.respond_invite(uuid, text, text[], integer, integer[])', 'execute'),
+  not has_function_privilege('anon', 'public.respond_invite(uuid, text, text[], integer, integer[], text)', 'execute'),
   'respond_invite não é executável por anon');
 
 select * from finish();

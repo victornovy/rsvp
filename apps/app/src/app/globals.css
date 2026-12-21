@@ -31,10 +31,11 @@
    * edges, like a torn admission ticket. The notch color must match the
    * surface the card sits on (default: --paper). Pass a CSS variable
    * --notch-bg on the element to punch through a different background.
+   * A página do convite define --invite-paper com o fundo do tema.
    */
   .stub-card {
     position: relative;
-    --notch-bg: theme("colors.paper");
+    --notch-bg: var(--invite-paper, theme("colors.paper"));
   }
 
   .stub-card::before,

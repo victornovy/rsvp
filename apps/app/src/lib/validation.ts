@@ -3,6 +3,8 @@ import { MAX_ESTADO_CHARS } from "@rsvp/calc";
 import { FREE_PEOPLE_LIMIT, PURCHASABLE_ADDONS } from "@/lib/pricing";
 import { CLIENT_FUNNEL_STEPS, FUNNEL_PLACEMENTS } from "@/lib/funnel";
 import { normalizePhone } from "@/lib/phone";
+import { EVENT_THEME_KEYS } from "@/lib/event-themes";
+import { MAX_DIETARY_CHARS } from "@/lib/dietary";
 
 /** Teto da cota de acompanhantes por convite (mesmo `check` do banco). */
 export const MAX_COMPANIONS = 10;
@@ -10,6 +12,8 @@ export const MAX_COMPANIONS = 10;
 export const MAX_INVITES_PER_REQUEST = 200;
 
 const guestName = z.string().trim().min(1, "Nome é obrigatório").max(200);
+/** Restrições alimentares do grupo (opção `ask_dietary`). Vazio = nenhuma. */
+const dietary = z.string().trim().max(MAX_DIETARY_CHARS, `Use até ${MAX_DIETARY_CHARS} caracteres nas restrições alimentares`).nullable().optional();
 /** Idade na data do evento (opção `ask_age`). Nulo = não informada. */
 const guestAge = z.coerce.number().int().min(0, "Idade inválida").max(120, "Idade inválida").nullable().optional();
 const companionsAllowed = z.coerce.number().int().min(0).max(MAX_COMPANIONS);
@@ -41,6 +45,10 @@ const eventFieldsSchema = z.object({
   ask_age: z.boolean().default(false),
   child_age_limit: z.coerce.number().int().min(0).max(17).nullable().optional(),
   whatsapp_message_template: z.string().trim().max(1000).optional().nullable(),
+  // Opcionais: o formulário só manda quando o organizador mexe neles, para
+  // funcionar antes de a migração 20261221003000 chegar ao banco.
+  theme: z.enum(EVENT_THEME_KEYS).optional(),
+  ask_dietary: z.boolean().optional(),
 });
 
 export const eventCreateSchema = eventFieldsSchema.extend({
@@ -59,6 +67,7 @@ export const rsvpConfirmSchema = z.object({
   name: z.string().trim().min(1, "Nome é obrigatório").max(200),
   contact: z.string().trim().max(200).optional().nullable(),
   age: guestAge,
+  dietary,
   companions: z
     .array(
       z.object({
@@ -132,6 +141,7 @@ export const inviteUpdateSchema = z
 export const inviteResponseSchema = z.object({
   response: z.enum(["yes", "no"]),
   age: guestAge,
+  dietary,
   companions: z
     .array(z.object({ name: guestName, age: guestAge }))
     .max(MAX_COMPANIONS)

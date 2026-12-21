@@ -18,6 +18,7 @@ const COLUMNS = [
   "entrada",
   "idade",
   "faixa",
+  "restricao_alimentar",
 ] as const;
 
 function formatDateTime(iso: string | null) {
@@ -78,6 +79,8 @@ export async function GET(
         : "",
     idade: guest.age === null ? "" : String(guest.age),
     faixa: ageGroupLabel(guest.age, event.child_age_limit),
+    // Do grupo: fica no titular (vale para ele e os acompanhantes).
+    restricao_alimentar: guest.dietary_restrictions ?? "",
   }));
 
   // BOM no início ajuda o Excel a reconhecer UTF-8 e não corromper acentos.

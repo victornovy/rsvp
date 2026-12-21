@@ -12,7 +12,9 @@ export async function POST(
 
   const { data: event, error: eventError } = await supabase
     .from("events")
-    .select("id, max_people, status, anti_penetra, invite_mode, ask_age")
+    // "*": `ask_dietary` pode ainda não existir no banco (front e banco sobem
+    // em paralelo).
+    .select("*")
     .eq("public_token", params.public_token)
     .maybeSingle();
 
@@ -93,6 +95,9 @@ export async function POST(
         name: parsed.data.name,
         contact: parsed.data.contact ?? null,
         age: event.ask_age ? (parsed.data.age ?? null) : null,
+        // Restrições do grupo ficam no titular. Só manda a coluna quando o
+        // evento pede (compatível com o banco antes da migração).
+        ...(event.ask_dietary ? { dietary_restrictions: parsed.data.dietary || null } : {}),
         response: "yes" as const,
         guest_token: generateToken(),
       },

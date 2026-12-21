@@ -36,7 +36,9 @@ export async function POST(request: Request, { params }: { params: { guestToken:
 
   const { data: event, error: eventError } = await supabase
     .from("events")
-    .select("id, status, max_people, anti_penetra, invite_mode, default_companions, ask_age")
+    // "*": `ask_dietary` pode ainda não existir no banco (front e banco sobem
+    // em paralelo).
+    .select("*")
     .eq("id", invite.event_id)
     .maybeSingle();
   if (eventError) {
@@ -57,7 +59,7 @@ export async function POST(request: Request, { params }: { params: { guestToken:
     event,
     invite,
     parsed.data.response,
-    toParty(parsed.data),
+    toParty(parsed.data, event.ask_dietary ?? false),
   );
   if (failure) return failure;
 

@@ -156,6 +156,7 @@ export type Database = {
           allow_manual_checkin: boolean
           anti_penetra: boolean
           ask_age: boolean
+          ask_dietary: boolean
           calc_origem: string | null
           calc_snapshot: Json | null
           child_age_limit: number | null
@@ -172,6 +173,7 @@ export type Database = {
           owner_id: string
           public_token: string
           status: string
+          theme: string
           title: string
           updated_at: string
           whatsapp_message_template: string | null
@@ -180,6 +182,7 @@ export type Database = {
           allow_manual_checkin?: boolean
           anti_penetra?: boolean
           ask_age?: boolean
+          ask_dietary?: boolean
           calc_origem?: string | null
           calc_snapshot?: Json | null
           child_age_limit?: number | null
@@ -196,6 +199,7 @@ export type Database = {
           owner_id: string
           public_token: string
           status?: string
+          theme?: string
           title: string
           updated_at?: string
           whatsapp_message_template?: string | null
@@ -204,6 +208,7 @@ export type Database = {
           allow_manual_checkin?: boolean
           anti_penetra?: boolean
           ask_age?: boolean
+          ask_dietary?: boolean
           calc_origem?: string | null
           calc_snapshot?: Json | null
           child_age_limit?: number | null
@@ -220,6 +225,7 @@ export type Database = {
           owner_id?: string
           public_token?: string
           status?: string
+          theme?: string
           title?: string
           updated_at?: string
           whatsapp_message_template?: string | null
@@ -271,6 +277,7 @@ export type Database = {
           companions_allowed: number | null
           contact: string | null
           created_at: string
+          dietary_restrictions: string | null
           event_id: string
           guest_token: string
           id: string
@@ -286,6 +293,7 @@ export type Database = {
           companions_allowed?: number | null
           contact?: string | null
           created_at?: string
+          dietary_restrictions?: string | null
           event_id: string
           guest_token: string
           id?: string
@@ -301,6 +309,7 @@ export type Database = {
           companions_allowed?: number | null
           contact?: string | null
           created_at?: string
+          dietary_restrictions?: string | null
           event_id?: string
           guest_token?: string
           id?: string
@@ -403,6 +412,7 @@ export type Database = {
           p_age?: number
           p_companion_ages?: number[]
           p_companions?: string[]
+          p_dietary?: string
           p_guest_id: string
           p_response: string
         }
