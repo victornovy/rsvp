@@ -14,6 +14,8 @@ export interface GuestRow {
   cancelled_at: string | null;
   responded_by: string | null;
   age: number | null;
+  /** Restrições alimentares do grupo (no titular; opção ask_dietary). */
+  dietary_restrictions?: string | null;
   created_at: string;
   updated_at: string;
   credential: Credential | null;

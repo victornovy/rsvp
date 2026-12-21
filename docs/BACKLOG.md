@@ -30,7 +30,7 @@ Não abrir nenhuma dessas frentes antes de rodar um evento-piloto e observar ond
 
 ## 4. Extras de RSVP / gestão do evento
 - **Mesas / distribuição de lugares** — alocar convidados em mesas, mapa visual.
-- **Preferências de menu / restrições alimentares** — campo no RSVP + relatório pro buffet.
+- ~~**Preferências de menu / restrições alimentares**~~ — feito (dez/2026): campo opcional no RSVP, no painel e no CSV.
 - **Lista de presentes** integrada (ou link para serviço externo).
 - **Lembretes automáticos** para quem não respondeu (e-mail/WhatsApp).
 **Impacto:** aumenta valor percebido e retenção. **Esforço:** variável por item.

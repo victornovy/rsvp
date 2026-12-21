@@ -8,6 +8,11 @@ import { effectiveCompanionQuota } from "@/lib/companion-quota";
 export interface InviteParty {
   /** Idade do titular (opção ask_age); nulo = não informada. */
   age: number | null;
+  /**
+   * Restrições alimentares do grupo (opção ask_dietary). `undefined` = não
+   * mexe no que já estava; texto vazio apaga.
+   */
+  dietary?: string;
   companions: { name: string; age: number | null }[];
 }
 
@@ -99,6 +104,7 @@ export async function respondToInvite(
     p_companions: companionNames,
     ...(party.age !== null ? { p_age: party.age } : {}),
     ...(allAges && companionAges.length > 0 ? { p_companion_ages: companionAges } : {}),
+    ...(party.dietary !== undefined ? { p_dietary: party.dietary } : {}),
   });
   if (error) {
     return dbWriteError(context, error);
@@ -138,14 +144,20 @@ export async function issuePartyCredentials(
 }
 
 /** Corpo validado (inviteResponseSchema) → grupo do convite. */
-export function toParty(data: {
-  response: "yes" | "no";
-  age?: number | null;
-  companions: { name: string; age?: number | null }[];
-}): InviteParty {
+export function toParty(
+  data: {
+    response: "yes" | "no";
+    age?: number | null;
+    dietary?: string | null;
+    companions: { name: string; age?: number | null }[];
+  },
+  /** O evento pede restrições alimentares; senão o campo é ignorado. */
+  askDietary = false,
+): InviteParty {
   if (data.response !== "yes") return { age: null, companions: [] };
   return {
     age: data.age ?? null,
+    ...(askDietary && data.dietary !== undefined ? { dietary: data.dietary ?? "" } : {}),
     companions: data.companions.map((c) => ({ name: c.name, age: c.age ?? null })),
   };
 }

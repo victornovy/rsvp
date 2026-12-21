@@ -7,7 +7,8 @@
 #   2. Duas confirmações simultâneas na última vaga: a segunda espera a
 #      primeira (trava da linha do evento) e é recusada com RS409.
 #   3. As listas do funil em apps/app/src/lib/funnel.ts (placements e etapas)
-#      cabem nos `check` de public.funnel_events.
+#      cabem nos `check` de public.funnel_events. 3b: os temas do convite
+#      (apps/app/src/lib/event-themes.ts) são os do `check` de events.theme.
 #   4. Dois acompanhantes simultâneos na última vaga da cota de um convite
 #      (modo lista): o segundo espera o primeiro (trava do titular) e é
 #      recusado com RS422.
@@ -121,6 +122,14 @@ for list in FUNNEL_PLACEMENTS CLIENT_FUNNEL_STEPS; do
   done
 done
 echo "ok 3 - placements e etapas do funil aceitos pelo banco"
+
+# 3b) temas do convite iguais no TypeScript e no `check` de events.theme -----
+
+themes_ts="$(sed -nE 's/^  ([a-z]+): \{ label:.*/\1/p' "$ROOT/apps/app/src/lib/event-themes.ts" | sort)"
+[ -n "$themes_ts" ] || fail "EVENT_THEMES não encontrado em apps/app/src/lib/event-themes.ts"
+themes_sql="$(psql_q -c "select pg_get_constraintdef(oid) from pg_constraint where conname = 'events_theme_check'" | grep -oE "'[a-z]+'" | tr -d "'" | sort)"
+[ "$themes_ts" = "$themes_sql" ] || fail "temas divergem: TS [$(echo $themes_ts)] x SQL [$(echo $themes_sql)]"
+echo "ok 3b - temas do convite iguais no TypeScript e no banco"
 
 # 4) corrida na cota de acompanhantes (modo lista, cota 1) --------------------
 

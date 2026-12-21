@@ -22,6 +22,7 @@ import { AdSlot } from "@/components/AdSlot";
 import { CapacityCard } from "@/components/upsell/CapacityCard";
 import { CheckoutReturn } from "@/components/upsell/CheckoutReturn";
 import { AgeSummaryCard } from "@/components/AgeSummaryCard";
+import { DietarySummaryCard } from "@/components/DietarySummaryCard";
 import { summarizeAges } from "@/lib/ages";
 import { CalcShoppingCard } from "@/components/CalcShoppingCard";
 import { formatInEventTimeZone } from "@/lib/dates";
@@ -88,6 +89,28 @@ export default async function EventDetailPage({
     ageSummary = summarizeAges((confirmedAges ?? []).map((g) => g.age), event.child_age_limit);
   }
   const effectiveMax = Math.min(event.max_people, peopleCap);
+
+  // Restrições alimentares dos grupos confirmados (ficam no titular).
+  let dietaryItems: { name: string; dietary: string; partySize: number }[] | null = null;
+  if (event.ask_dietary) {
+    const { data: confirmedParty } = await supabase
+      .from("guests")
+      .select("id, name, main_guest_id, dietary_restrictions")
+      .eq("event_id", event.id)
+      .eq("response", "yes")
+      .order("created_at", { ascending: true });
+    const companionsByMain = new Map<string, number>();
+    for (const g of confirmedParty ?? []) {
+      if (g.main_guest_id) companionsByMain.set(g.main_guest_id, (companionsByMain.get(g.main_guest_id) ?? 0) + 1);
+    }
+    dietaryItems = (confirmedParty ?? [])
+      .filter((g) => !g.main_guest_id && g.dietary_restrictions)
+      .map((g) => ({
+        name: g.name,
+        dietary: g.dietary_restrictions ?? "",
+        partySize: 1 + (companionsByMain.get(g.id) ?? 0),
+      }));
+  }
 
   if (event.anti_penetra) {
     const nowIso = new Date().toISOString();
@@ -226,6 +249,7 @@ export default async function EventDetailPage({
             antiPenetra={event.anti_penetra}
           />
           {ageSummary && <AgeSummaryCard summary={ageSummary} />}
+          {dietaryItems && <DietarySummaryCard items={dietaryItems} />}
           {event.status !== "cancelled" && (
             <CalcShoppingCard
               snapshot={event.calc_snapshot}

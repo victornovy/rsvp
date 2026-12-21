@@ -21,6 +21,16 @@ as regras de segurança de lá se aplicam integralmente aqui.
   `respond_invite`, que grava titular + acompanhantes numa transação.
   Em modo lista, `.../confirm` e `.../response/:guestToken` respondem
   `INVITE_ONLY` — o convidado não cria nome nem troca o nome cadastrado.
+- Página do convite (`/e` e `/c`) montada por `components/invite/InvitePage.tsx`:
+  tema de cores (`events.theme`, lista em `lib/event-themes.ts`, igual ao
+  `check` do banco — `db-integration.sh` compara), "adicionar à agenda"
+  (Google + `.ics` em `/e/:public_token/agenda`, duração padrão de 4h),
+  mapa/Waze e contagem regressiva. Restrição alimentar opcional
+  (`events.ask_dietary`): um texto por grupo, gravado no titular
+  (`guests.dietary_restrictions`, via `p_dietary` em `respond_invite`),
+  no painel e no CSV. Essas colunas são lidas com `select("*")` e só
+  gravadas quando o organizador mexe nelas, para o código funcionar antes
+  de a migração chegar ao banco.
 - `noindex, nofollow` global (`layout.tsx` + `robots.ts`) — este app **não
   deve ser indexado**. Se adicionar novas rotas públicas, não remova esse
   bloqueio. A única exceção no `robots.ts` é o robô do AdSense

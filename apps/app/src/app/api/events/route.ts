@@ -52,6 +52,10 @@ export async function POST(request: Request) {
       allow_manual_checkin: parsed.data.allow_manual_checkin,
       ask_age: parsed.data.ask_age,
       child_age_limit: parsed.data.child_age_limit ?? null,
+      // Só quando vierem (o formulário manda só o que difere do padrão),
+      // compatível com o banco antes da migração 20261221003000.
+      ...(parsed.data.theme !== undefined ? { theme: parsed.data.theme } : {}),
+      ...(parsed.data.ask_dietary !== undefined ? { ask_dietary: parsed.data.ask_dietary } : {}),
       public_token: generateToken(),
       // Só manda as colunas quando há cálculo (compatível com o banco antes da migração).
       ...(calc ? { calc_snapshot: estadoParaSnapshot(calc), calc_origem: `calc-${calc.tipo}` } : {}),

@@ -13,6 +13,7 @@ import {
   toCompanionPayload,
   type CompanionDraft,
 } from "@/components/CompanionFields";
+import { DietaryField } from "@/components/DietaryField";
 
 type Response = "pending" | "yes" | "no";
 
@@ -31,6 +32,8 @@ export function InviteResponseForm({
   credentialUrl,
   askAge = false,
   initialAge = null,
+  askDietary = false,
+  initialDietary = null,
 }: {
   guestToken: string;
   guestName: string;
@@ -42,6 +45,9 @@ export function InviteResponseForm({
   /** O organizador pediu a idade (na data do evento) de cada pessoa. */
   askAge?: boolean;
   initialAge?: number | null;
+  /** O organizador pediu as restrições alimentares do grupo. */
+  askDietary?: boolean;
+  initialDietary?: string | null;
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(response === "pending");
@@ -49,6 +55,7 @@ export function InviteResponseForm({
     initialCompanions.map((c) => ({ name: c.name, age: c.age === null ? "" : String(c.age) })),
   );
   const [age, setAge] = useState(initialAge === null ? "" : String(initialAge));
+  const [dietary, setDietary] = useState(initialDietary ?? "");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,6 +69,7 @@ export function InviteResponseForm({
         body: JSON.stringify({
           response: answer,
           age: answer === "yes" && askAge ? parseAge(age) : null,
+          ...(answer === "yes" && askDietary ? { dietary } : {}),
           companions: answer === "yes" ? toCompanionPayload(companions, askAge) : [],
         }),
       });
@@ -99,6 +107,9 @@ export function InviteResponseForm({
           <p className="mt-4 text-sm text-ink-muted">
             Com você: {initialCompanions.map((c) => c.name).join(", ")}
           </p>
+        )}
+        {response === "yes" && askDietary && initialDietary && (
+          <p className="mt-2 text-sm text-ink-muted">Restrição alimentar: {initialDietary}</p>
         )}
 
         {credentialUrl && response === "yes" && (
@@ -168,6 +179,18 @@ export function InviteResponseForm({
             />
             <TicketDivider className="my-5" />
           </>
+        )}
+
+        {askDietary && (
+          <div className="mb-5">
+            <DietaryField
+              id="guest-dietary"
+              value={dietary}
+              onChange={setDietary}
+              disabled={submitting}
+              withCompanions={companionsAllowed > 0}
+            />
+          </div>
         )}
 
         {error && (
