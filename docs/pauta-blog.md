@@ -11,7 +11,7 @@ com `[ ]` (de preferência com uma dica de ângulo e de link interno).
 - [x] Confraternização de fim de ano da empresa: lista, confirmação e controle de entrada — confraternizacao-de-fim-de-ano-empresa
 - [x] Quanta carne por pessoa no churrasco: tabela de 10 a 100 convidados (linkar /calculadoras/churrasco) — quanto-de-carne-por-pessoa-churrasco
 - [x] Quantos salgados por pessoa numa festa — tabela por número de convidados (linkar /calculadoras/festa-infantil) — quantos-salgados-por-pessoa-festa-infantil
-- [ ] Como pedir confirmação de presença pelo WhatsApp sem parecer chato
+- [x] Como pedir confirmação de presença pelo WhatsApp sem parecer chato — como-pedir-confirmacao-de-presenca
 - [ ] Convidado que não respondeu: quando e como cobrar a confirmação sem constranger
 - [ ] Quanto de cerveja e refrigerante por pessoa no churrasco (linkar /calculadoras/bebidas)
 - [ ] Convite individual ou com acompanhante: como deixar claro no convite (e o que fazer com quem leva alguém)
